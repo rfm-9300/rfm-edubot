@@ -2563,7 +2563,7 @@ window.__I18N_CATALOGS['es'] = {
     error: p => `Error: ${p.msg}`,
     quoteStatus: { PENDENTE: 'Pendiente', SENT: 'Enviado', ACEITO: 'Aceptado' },
     invoiceStatus: { PENDING: 'Pendiente', PAID: 'Pagada', OVERDUE: 'Vencida', CANCELLED: 'Cancelada' },
-    paymentStatus: { PENDING: 'Pendiente', PAID: 'Pagado', OVERDUE: 'Vencido', CANCELLED: 'Cancelado' },
+    paymentStatus: { PENDING: 'Pendiente', SCHEDULED: 'Programado', PAID: 'Pagado', OVERDUE: 'Vencido', CANCELLED: 'Cancelado' },
     tabs: {
       clientes: { title: 'Clientes', desc: 'Directorio de clientes de la empresa.', newLabel: 'Nuevo cliente' },
       orcamentos: { title: 'Presupuestos', desc: 'Propuestas comerciales emitidas.', newLabel: 'Nuevo presupuesto' },
@@ -2806,7 +2806,8 @@ window.__I18N_CATALOGS['es'] = {
       accessErr_no_access: 'Este colaborador ya no tiene acceso',
     },
     payments: {
-      paid: 'Pagado', pending: 'Por pagar', overdue: 'Vencido', ledger: 'Salidas', filterAll: 'Todos',
+      paid: 'Pagado', pending: 'Por pagar', overdue: 'Vencido', scheduled: 'Programado',
+      pendingHint: p => `Vence de hoy hasta final de ${p.month}`, scheduledHint: p => `Vence después de ${p.month}`, ledger: 'Salidas', filterAll: 'Todos',
       filterSupplierAll: 'Todos los proveedores', filterPayeeAll: 'Todos',
       filterMonthAll: 'Todos los meses', filterMonthAria: 'Filtrar por el mes de vencimiento', monthPrev: 'Mes anterior', monthNext: 'Mes siguiente', monthCurrent: 'Este mes',
       thNumber: 'Número', thSupplier: 'Proveedor', thEmployee: 'Colaborador', thPayee: 'Pagado a', thStatus: 'Estado', thDueDate: 'Vencimiento', thTotal: 'Total',

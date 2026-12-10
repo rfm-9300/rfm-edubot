@@ -212,7 +212,7 @@ async function loadModule(tab) {
     if (hasModule('employees')) state.employees = employees;
     state.fetched.payments = true;
     if (hasModule('catalog')) state.catalog = await api('/app/api/crm/standard-items').catch(() => state.catalog);
-    if (!state.filterPaymentStatus && state.payments.some(p => p.status === 'OVERDUE')) state.filterPaymentStatus = 'OVERDUE';
+    if (!state.filterPaymentStatus && state.payments.some(p => isPastDue(p))) state.filterPaymentStatus = 'OVERDUE';
   }
   if (tab === 'services') {
     const [services, clients] = await Promise.all([
