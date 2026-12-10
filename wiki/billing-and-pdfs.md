@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-18
+updated: 2026-12-10
 ---
 
 # Quotes, invoices, payments and PDFs
@@ -28,6 +28,13 @@ Rodrigo asked for a month filter on Payments and for payments that repeat. Decis
   payments fall due in (this month always there), ‹ › through that list, a This month chip, and the three
   stats follow it. The list endpoint still caps at 200 payments, oldest due date first, so a company past
   200 would not see its newest in the month filter either; raise or page it before that is a real case.
+- **Pending means due by the end of next month (2026-12-10).** Rodrigo found Pending full of a repeating
+  bill's later months, and payments past due showing as Pending. The list now shows a status of its own,
+  `paymentListStatus` in `app/payments.js`: past due is Overdue (nothing on the server flips a payment to
+  `OVERDUE`, so the list's Overdue chip used to find nothing), still to pay and due after next month is
+  Scheduled, and the rest is the stored status. Chips, pills, row colours, search, the count and four
+  stats (Paid, Scheduled, To pay, Overdue) all use it, and so does the payment detail. Scheduled is the
+  list's only: the API, Home and the assistant don't know it.
 
 ## Construction projects (2026-10-21)
 

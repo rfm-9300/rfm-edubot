@@ -3,6 +3,17 @@
    deleting. A bill can repeat (weekly to yearly, 2 to 24 payments made at once as a series), and the list can be
    narrowed to the payments due in one month. */
 
+// The statuses the list shows and filters by. Nothing flips a payment to OVERDUE on the server, so one past its due
+// date is overdue here (as on Home), and one still to pay but due after next month is SCHEDULED: a repeating bill
+// makes its payments upfront, and its later months would otherwise fill Pending.
+const PAYMENT_LIST_STATUSES = ['PENDING', 'OVERDUE', 'SCHEDULED', 'PAID', 'CANCELLED'];
+// The last month Pending covers ('YYYY-MM'): next month, in the company's calendar.
+const paymentPendingUntil = () => shiftPeriodKey(todayKey().slice(0, 7), 'month', 1);
+function paymentListStatus(p, until = paymentPendingUntil()) {
+  const status = effectiveStatus(p);
+  return status === 'PENDING' && String(p.dueDate || '').slice(0, 7) > until ? 'SCHEDULED' : status;
+}
+
 // How often a bill can repeat and how many payments it makes: the server's PaymentRecurrence says the same.
 const REPEAT_EVERY = ['weekly', 'monthly', 'quarterly', 'yearly'];
 const REPEAT_MIN = 2;
@@ -213,7 +224,7 @@ function paymentColumns() {
   return [
     { id: 'number', label: t.thNumber, cell: p => `<td class="id">${escapeHTML(p.number)}${p.seriesId ? ` <span class="muted" title="${escapeHTML(paymentRepeatText(p))}">↻ ${p.seriesPosition}/${p.seriesSize}</span>` : ''}</td>` },
     { id: 'payee', label: t.thPayee, cell: p => `<td class="name">${escapeHTML(payeeName(p))}${p.clientName ? ` <span class="muted">· ${escapeHTML(p.clientName)}</span>` : ''}</td>` },
-    { id: 'status', label: t.thStatus, cell: p => `<td>${paymentPill(p.status)}</td>` },
+    { id: 'status', label: t.thStatus, cell: p => `<td>${paymentPill(paymentListStatus(p))}</td>` },
     ...tagsColumnIfUsed('payments'),
     { id: 'dueDate', label: t.thDueDate, cell: p => `<td class="mono muted">${fmtDay(p.dueDate)}</td>` },
     { id: 'total', label: t.thTotal, head: 'right', cell: p => `<td class="num">${fmtEUR(p.totalEur)}</td>` },
@@ -244,15 +255,17 @@ function renderPayments(root) {
     .filter(p => !month || String(p.dueDate || '').startsWith(month))
     .filter(p => matchesTagFilter('payments', p.id));
   const columns = orderedColumns('payments', paymentColumns());
-  const rowClass = p => (p.status === 'PAID' ? 'is-paid' : p.status === 'OVERDUE' ? 'is-overdue' : p.status === 'CANCELLED' ? 'is-draft' : '');
-  const rows = scoped
-    .filter(p => !state.filterPaymentStatus || p.status === state.filterPaymentStatus)
-    .filter(p => !q || `${p.number} ${payeeName(p)} ${p.clientName || ''} ${paymentStatusLabel(p.status)} ${tagsText('payments', p.id)}`.toLowerCase().includes(q))
+  const until = paymentPendingUntil();
+  const statusOf = new Map(scoped.map(p => [p.id, paymentListStatus(p, until)]));
+  const rowClass = p => ({ PAID: 'is-paid', OVERDUE: 'is-overdue', CANCELLED: 'is-draft' }[statusOf.get(p.id)] || '');
+  const shown = scoped.filter(p => !state.filterPaymentStatus || statusOf.get(p.id) === state.filterPaymentStatus);
+  const rows = shown
+    .filter(p => !q || `${p.number} ${payeeName(p)} ${p.clientName || ''} ${paymentStatusLabel(statusOf.get(p.id))} ${tagsText('payments', p.id)}`.toLowerCase().includes(q))
     .map(p => `<tr class="conversation-row ${rowClass(p)}" data-payment="${escapeHTML(p.id)}">${columnCells(columns, p)}</tr>`)
     .join('');
-  const paid = scoped.filter(p => p.status === 'PAID').reduce((sum, p) => sum + Number(p.totalEur || 0), 0);
-  const pending = scoped.filter(p => p.status === 'PENDING').reduce((sum, p) => sum + Number(p.totalEur || 0), 0);
-  const overdue = scoped.filter(p => p.status === 'OVERDUE').reduce((sum, p) => sum + Number(p.totalEur || 0), 0);
+  const totalOf = status => sumEur(scoped.filter(p => statusOf.get(p.id) === status));
+  const untilMonth = capFirst(periodLabel(until, 'month'));
+  const statusHint = { PENDING: t.pendingHint({ month: untilMonth }), SCHEDULED: t.scheduledHint({ month: untilMonth }) };
   const supplierOptions = [...names.entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), uiLocale()));
   const supplierFilter = supplierOptions.length
     ? `<select class="sel" data-filter-pay-supplier aria-label="${escapeHTML(t.thPayee)}"><option value="">${escapeHTML(t.filterPayeeAll)}</option>${supplierOptions.map(([id, name]) => `<option value="${escapeHTML(id)}" ${id === supplierId ? 'selected' : ''}>${escapeHTML(name)}</option>`).join('')}</select>`
@@ -264,16 +277,17 @@ function renderPayments(root) {
     + `<button class="chip ${month === nowMonth ? 'is-on' : ''}" type="button" aria-pressed="${month === nowMonth}" data-pay-month-now>${escapeHTML(t.monthCurrent)}</button>`;
   const tools = supplierFilter + tagFilterHtml('payments') + monthFilter
     + `<button class="chip ${!state.filterPaymentStatus ? 'is-on' : ''}" data-filter-pay="">${escapeHTML(t.filterAll)}</button>`
-    + INVOICE_STATUSES.map(s => `<button class="chip ${state.filterPaymentStatus === s ? 'is-on' : ''}" data-filter-pay="${s}">${escapeHTML(paymentStatusLabel(s))}</button>`).join('')
+    + PAYMENT_LIST_STATUSES.map(s => `<button class="chip ${state.filterPaymentStatus === s ? 'is-on' : ''}" data-filter-pay="${s}"${statusHint[s] ? ` title="${escapeHTML(statusHint[s])}"` : ''}>${escapeHTML(paymentStatusLabel(s))}</button>`).join('')
     + columnOrderButton('payments');
   const filtered = Boolean(supplierId || month || tagFilterOf('payments') || state.filterPaymentStatus || q);
   root.innerHTML = hero(labels.payments, CRM.tabs.pagamentos.desc, statCards([
-    { label: t.paid, value: fmtEUR(paid) },
-    { label: t.pending, value: fmtEUR(pending) },
-    { label: t.overdue, value: fmtEUR(overdue) },
+    { label: t.paid, value: fmtEUR(totalOf('PAID')) },
+    { label: t.scheduled, value: fmtEUR(totalOf('SCHEDULED')), hint: statusHint.SCHEDULED },
+    { label: t.pending, value: fmtEUR(totalOf('PENDING')), hint: statusHint.PENDING },
+    { label: t.overdue, value: fmtEUR(totalOf('OVERDUE')) },
   ])) + crmPanel({
     title: t.ledger,
-    tag: scoped.filter(p => !state.filterPaymentStatus || p.status === state.filterPaymentStatus).length,
+    tag: shown.length,
     tools,
     head: columnsHead(columns, 'payments'),
     rows,
@@ -356,7 +370,7 @@ async function openPaymentDetail(id) {
   try { pay = await api(`/app/api/crm/payments/${encodeURIComponent(id)}`); }
   catch { /* keep list row */ }
   if (!pay) return;
-  const status = effectiveStatus(pay);
+  const status = paymentListStatus(pay);
   const canMarkPaid = pay.status === 'PENDING' || pay.status === 'OVERDUE';
   const tone = { PENDING: 'warn', PAID: 'ok', OVERDUE: 'bad' }[status] || '';
   const kind = pay.supplierId ? 'supplier' : pay.employeeId ? 'employee' : '';

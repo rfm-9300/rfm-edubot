@@ -366,7 +366,7 @@ function invoicePill(status) {
   return `<span class="pill ${tone ? `pill--${tone}` : ''}">${escapeHTML(invoiceStatusLabel(status))}</span>`;
 }
 function paymentPill(status) {
-  const map = { PENDING: 'pill--warn', PAID: 'pill--ok', OVERDUE: 'pill--bad', CANCELLED: '' };
+  const map = { PENDING: 'pill--warn', SCHEDULED: 'pill--info', PAID: 'pill--ok', OVERDUE: 'pill--bad', CANCELLED: '' };
   return `<span class="pill ${map[status] || ''}">${escapeHTML(paymentStatusLabel(status))}</span>`;
 }
 function serviceStatusLabel(status) {

@@ -2568,7 +2568,7 @@ window.__I18N_CATALOGS['en'] = {
     error: p => `Error: ${p.msg}`,
     quoteStatus: { PENDENTE: 'Pending', SENT: 'Sent', ACEITO: 'Accepted' },
     invoiceStatus: { PENDING: 'Pending', PAID: 'Paid', OVERDUE: 'Overdue', CANCELLED: 'Cancelled' },
-    paymentStatus: { PENDING: 'Pending', PAID: 'Paid', OVERDUE: 'Overdue', CANCELLED: 'Cancelled' },
+    paymentStatus: { PENDING: 'Pending', SCHEDULED: 'Scheduled', PAID: 'Paid', OVERDUE: 'Overdue', CANCELLED: 'Cancelled' },
     tabs: {
       clientes: { title: 'Clients', desc: 'Company client directory.', newLabel: 'New client' },
       orcamentos: { title: 'Quotes', desc: 'Issued commercial proposals.', newLabel: 'New quote' },
@@ -2811,7 +2811,8 @@ window.__I18N_CATALOGS['en'] = {
       accessErr_no_access: 'This employee has no sign-in anymore',
     },
     payments: {
-      paid: 'Paid', pending: 'To pay', overdue: 'Overdue', ledger: 'Outgoing', filterAll: 'All',
+      paid: 'Paid', pending: 'To pay', overdue: 'Overdue', scheduled: 'Scheduled',
+      pendingHint: p => `Due from today to the end of ${p.month}`, scheduledHint: p => `Due after ${p.month}`, ledger: 'Outgoing', filterAll: 'All',
       filterSupplierAll: 'All suppliers', filterPayeeAll: 'Everyone',
       filterMonthAll: 'All months', filterMonthAria: 'Filter by the month payments are due', monthPrev: 'Previous month', monthNext: 'Next month', monthCurrent: 'This month',
       thNumber: 'Number', thSupplier: 'Supplier', thEmployee: 'Employee', thPayee: 'Paid to', thStatus: 'Status', thDueDate: 'Due date', thTotal: 'Total',
