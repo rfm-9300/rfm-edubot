@@ -47,6 +47,9 @@ jobs:
       # Every module's unit tests, not a hand-kept list of three: a new feature module is covered
       # the moment it has a test.
       - run: ./gradlew testDebugUnitTest :androidApp:assembleDebug
+      # The release build too (unsigned, no secrets): R8 and resource shrinking can break what
+      # debug builds fine, and the signed release only runs on a tag.
+      - run: ./gradlew :androidApp:bundleRelease
 
   ios-framework:
     runs-on: macos-latest

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-12-16
 ---
 
 # Mobile app (Kotlin Multiplatform)
@@ -139,6 +139,28 @@ The team's side (planner, By job, activities, rules) stays on the web.
   properties**, set in `~/.gradle/gradle.properties` (one place for every checkout and worktree) or
   passed with `-P`. They never go in a file in the repo: it is public, and `mobile/gradle.properties`
   is committed. Without them the sign-in form starts empty, as in a release build.
+
+## ClockingBot on Google Play (2026-12-16, in preparation)
+
+The app ships as **ClockingBot**, Android application id `rfm.thebotslab.clockingbot` (the id is
+permanent once uploaded; the Kotlin packages stay `com.rfm.edubot.mobile`, and the iOS project and
+framework are still named EduBot).
+
+- **Release build** (`androidApp/build.gradle.kts`): R8 and resource shrinking on, rules in
+  `androidApp/proguard-rules.pro` (kotlinx.serialization, Ktor's optional JVM classes). Signed with the
+  upload key only when `ANDROID_KEYSTORE_FILE` and its three siblings are in the environment; without
+  them `bundleRelease` makes an unsigned bundle, which is what Mobile CI builds on every PR to catch R8
+  breakage. The keystore never goes in the repo.
+- **Versions come from the tag**: `release-android.yml` runs on `android-vMAJOR.MINOR.PATCH` (or by
+  hand), sets `versionName` and `versionCode = MAJOR*10000 + MINOR*100 + PATCH`, uploads the `.aab` and
+  R8 mapping as a workflow artifact and, if `PLAY_SERVICE_ACCOUNT_JSON` is set, to the internal track.
+  **Not `v*`**: that pattern is the backend's production deploy ([ops-and-deploy.md](ops-and-deploy.md));
+  the KMP guide's `v*` for the Android release does not apply in this repo.
+- **Icon**: adaptive vector (a clock on the web skin's yellow) with a monochrome layer; the app name is
+  the `app_name` string resource.
+- **Not yet done**: a release build has never run (no Android SDK on the laptop, so only CI builds it);
+  the first upload to a new Play app is done by hand in the Console; store listing, Data safety form,
+  location and microphone declarations, a test login for review, and the privacy page naming the app.
 
 ## Agent notes
 

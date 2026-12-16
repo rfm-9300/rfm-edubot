@@ -13,17 +13,39 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.rfm.edubot"
+        applicationId = "rfm.thebotslab.clockingbot"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes -PversionCode / -PversionName (release-android.yml derives both from the
+        // tag); Play rejects an upload whose versionCode is not above every earlier one.
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
         buildConfigField("String", "API_BASE_URL", "\"https://thebotslab.pt\"")
         buildConfigField("String", "DEBUG_LOGIN_EMAIL", "\"\"")
         buildConfigField("String", "DEBUG_LOGIN_PASSWORD", "\"\"")
     }
 
+    // The upload key. Never in the repo (it is public): CI decodes the keystore from a secret and
+    // sets these four environment variables; without them the release build is simply unsigned.
+    val uploadKeystore = System.getenv("ANDROID_KEYSTORE_FILE")
+    if (uploadKeystore != null) {
+        signingConfigs {
+            create("upload") {
+                storeFile = file(uploadKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (uploadKeystore != null) signingConfig = signingConfigs.getByName("upload")
+        }
         debug {
             // A debug build can prefill the sign-in form: set `debugLoginEmail` and
             // `debugLoginPassword` in ~/.gradle/gradle.properties or pass them with -P, never in a
