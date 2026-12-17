@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # Mobile app (Kotlin Multiplatform)
@@ -156,6 +156,11 @@ framework are still named EduBot).
   R8 mapping as a workflow artifact and, if `PLAY_SERVICE_ACCOUNT_JSON` is set, to the internal track.
   **Not `v*`**: that pattern is the backend's production deploy ([ops-and-deploy.md](ops-and-deploy.md));
   the KMP guide's `v*` for the Android release does not apply in this repo.
+- **Target API 36 is mandatory**: Play has refused new apps and updates below Android 16 since
+  2026-08-31, and it raises the bar every August. `libs.versions.toml` holds `compileSdk` and
+  `targetSdk` (36); AGP 8.7.3 needs `android.suppressUnsupportedCompileSdk=36` in `gradle.properties`
+  to compile against it. Upgrade AGP and drop the line when convenient. Raising the target changes
+  runtime behaviour (back gestures, edge-to-edge, large-screen orientation): check the app on a phone.
 - **Icon**: adaptive vector (a clock on the web skin's yellow) with a monochrome layer; the app name is
   the `app_name` string resource.
 - **Not yet done**: a release build has never run (no Android SDK on the laptop, so only CI builds it);
