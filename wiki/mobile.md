@@ -160,7 +160,11 @@ framework are still named EduBot).
   the `app_name` string resource.
 - **Not yet done**: a release build has never run (no Android SDK on the laptop, so only CI builds it);
   the first upload to a new Play app is done by hand in the Console; store listing, Data safety form,
-  location and microphone declarations, a test login for review, and the privacy page naming the app.
+  location and microphone declarations, and a test login for review. The privacy policy names the app
+  since 2026-12-17 (section 7 of `legal/privacy.html`: location only at a clock event and kept 90 days,
+  biometrics never leave the phone, dictation text only, no ads or analytics SDKs; `LegalRoutesTest`
+  pins it). **Keep it true:** adding an SDK, a permission or a new use of location or the microphone to
+  the app means changing that section in the same PR.
 
 ## Agent notes
 
