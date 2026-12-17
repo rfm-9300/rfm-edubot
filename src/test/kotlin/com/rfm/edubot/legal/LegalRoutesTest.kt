@@ -52,4 +52,20 @@ class LegalRoutesTest {
         assertContains(page, "Disconnect a Google (Gmail) account")
         assertContains(page, "https://myaccount.google.com/permissions")
     }
+
+    @Test
+    fun `the privacy policy and the deletion page cover the mobile app's location, biometrics and microphone`() = testApplication {
+        application { routing { legalRoutes() } }
+
+        val privacy = client.get("/privacy").bodyAsText().replace(Regex("\\s+"), " ")
+        assertContains(privacy, "id=\"mobile\"")
+        assertContains(privacy, "ClockingBot")
+        assertContains(privacy, "never reads the location in the background")
+        assertContains(privacy, "We delete the coordinates 90 days after the event")
+        assertContains(privacy, "We never receive, see or store a fingerprint, a face or any biometric data")
+        assertContains(privacy, "we never receive or keep the audio")
+        assertContains(privacy, "no advertising and no analytics or tracking libraries")
+        val deletion = client.get("/data-deletion").bodyAsText()
+        assertContains(deletion, "The ClockingBot app")
+    }
 }

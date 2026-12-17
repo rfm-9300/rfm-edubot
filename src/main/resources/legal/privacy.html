@@ -16,20 +16,24 @@
 </head>
 <body>
   <h1>Privacy Policy</h1>
-  <p class="meta">Last updated: 4 November 2026</p>
+  <p class="meta">Last updated: 17 December 2026</p>
 
   <p>TheBotsLab (&ldquo;we&rdquo;, &ldquo;us&rdquo;) operates a CRM with a messaging assistant: a business
   receives and answers customer messages on <strong>WhatsApp</strong> and <strong>Instagram</strong>
   through an automated AI agent, keeps its clients, quotes and invoices, runs
   <strong>automations</strong> it sets up, and can receive and send email through its own
   <strong>email address on our service</strong>, which it forwards its mailbox to, or from its own
-  <strong>Gmail or Google Workspace</strong> account. This policy explains what data we process when a
-  business connects an account or forwards its email to us, and when its customers write to it.</p>
+  <strong>Gmail or Google Workspace</strong> account. Its team and employees can also use the
+  <strong>ClockingBot</strong> mobile app (Android) with the same sign-in as the dashboard. This policy
+  explains what data we process when a business connects an account or forwards its email to us, when its
+  customers write to it, and when its team uses the app.</p>
 
   <h2>1. Who this applies to</h2>
   <p>Two groups: the <strong>business</strong> that uses our service, connects its own WhatsApp,
   Instagram or Google account to it or forwards its email to it, and the <strong>end users</strong> (the
-  business&rsquo;s customers) who message or email that business.</p>
+  business&rsquo;s customers) who message or email that business. People who work for a business and sign
+  in to the dashboard or the mobile app with an account the business gave them are covered by
+  <a href="#mobile">section 7</a>.</p>
 
   <h2>2. Data we collect</h2>
   <ul>
@@ -47,6 +51,9 @@
     <li><strong>Business records</strong> — the clients, quotes, invoices, bookings and payments the
       business keeps with us, and the automations it sets up: their runs, the approvals and tasks they
       create, and the messages and emails they send.</li>
+    <li><strong>Time clock and device data (mobile app)</strong> — when an employee clocks in or out
+      with the app: the time, and, if the business turned them on, the phone&rsquo;s location at that
+      moment and a signature from the phone (<a href="#mobile">section 7</a>).</li>
     <li><strong>Operational data</strong> — delivery status and minimal logs (identifiers and
       timestamps, not message bodies) used to run and debug the service.</li>
   </ul>
@@ -161,15 +168,52 @@
       (such as investigating abuse), or the law requires it.</li>
   </ul>
 
-  <h2>7. Retention</h2>
+  <h2 id="mobile">7. The ClockingBot mobile app</h2>
+  <p>ClockingBot is an Android app for the people of a business that uses our service. It signs in with
+  the same email and password as the dashboard and shows the same records the business keeps with us,
+  according to the person&rsquo;s role. It is not for the business&rsquo;s customers. The business decides
+  who gets an account and which of the features below are on; an employee&rsquo;s time and location data
+  belong to the business they work for, and they can ask it, or us, about it.</p>
+  <ul>
+    <li><strong>Location</strong> (precise or approximate) &mdash; only if the business turned location on
+      for its time clock, and only when the employee clocks in, clocks out, takes a break or switches
+      job. The app asks for the permission at that moment, takes one reading while it is open on the
+      screen, and never reads the location in the background or at any other time. The coordinates and
+      their accuracy are sent to us with that clock event, so the business can check the work was done at
+      the right place. We delete the coordinates 90 days after the event; the times and whether the
+      place matched stay as the working-time record.</li>
+    <li><strong>Fingerprint or face unlock</strong> &mdash; only if the business asks for it. The phone
+      checks the person and unlocks a cryptographic key that never leaves the phone&rsquo;s secure
+      hardware; we receive a signature made with that key, and the key&rsquo;s public half when the phone is
+      registered, to confirm the clock event came from that phone. We never receive, see or store a
+      fingerprint, a face or any biometric data.</li>
+    <li><strong>Microphone</strong> &mdash; only when a person taps the microphone button to dictate a
+      message to the AI Assistant. The phone&rsquo;s speech recognition service turns the speech into
+      text, on the device or on its provider&rsquo;s servers under that provider&rsquo;s own policy. We receive
+      only the text the person then sends, and we never receive or keep the audio.</li>
+    <li><strong>On the phone</strong> &mdash; the sign-in token is kept in encrypted storage, and a copy of
+      the lists and summaries the app last showed is kept in the app&rsquo;s private storage so it opens
+      with content. Signing out deletes both; so does uninstalling the app.</li>
+    <li><strong>In transit</strong> &mdash; everything the app exchanges with our servers goes over an
+      encrypted (HTTPS) connection.</li>
+    <li><strong>What the app does not do</strong> &mdash; it contains no advertising and no analytics or
+      tracking libraries, and it does not share data with anyone other than the service providers listed
+      in section 4, which work on the business&rsquo;s data as it is described there.</li>
+  </ul>
+  <p>The app asks Android for these permissions: internet access, location, microphone and biometrics. You
+  can turn location and microphone off in the phone&rsquo;s settings; the rest of the app keeps working,
+  but a company that requires location for its time clock will not let that employee clock in.</p>
+
+  <h2>8. Retention</h2>
   <p>We keep connected-account data for as long as the account stays connected, and conversation data
-  for as long as needed to provide the service. Email text is deleted after 90 days (<a href="#mailbox">section
+  for as long as needed to provide the service. Clock-in coordinates are deleted after 90 days
+  (<a href="#mobile">section 7</a>). Email text is deleted after 90 days (<a href="#mailbox">section
   5</a>, <a href="#google">section 6</a>). When a business disconnects an account — or Meta sends us a
   deauthorization for it — we remove the stored access token and stop processing messages for that
   account; disconnecting a Google account or removing the business&rsquo;s email address also deletes
   the email kept from it.</p>
 
-  <h2>8. Your rights &amp; deleting your data</h2>
+  <h2>9. Your rights &amp; deleting your data</h2>
   <p>You can request access to, or deletion of, the data we hold about you at any time. See our
   <a href="/data-deletion">Data Deletion</a> page, or email us at
   <a href="mailto:hello@thebotslab.pt">hello@thebotslab.pt</a>. A business can also disconnect an account at
@@ -177,7 +221,7 @@
   (<a href="https://myaccount.google.com/permissions">Third-party connections</a>), which ends our access
   to that account.</p>
 
-  <h2>9. Contact</h2>
+  <h2>10. Contact</h2>
   <p>Questions about this policy: <a href="mailto:hello@thebotslab.pt">hello@thebotslab.pt</a>.</p>
 </body>
 </html>

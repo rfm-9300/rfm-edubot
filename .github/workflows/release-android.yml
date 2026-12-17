@@ -1,0 +1,108 @@
+name: Release Android
+
+# Builds the signed ClockingBot bundle (.aab) and, when a Play service account is configured,
+# uploads it to Google Play's internal track, where a person promotes it after a smoke test.
+# Separate from the backend's Release workflow: the tag is android-vMAJOR.MINOR.PATCH, which the
+# backend's `v*` trigger does not match, so shipping the app never deploys the server.
+#
+# versionName is MAJOR.MINOR.PATCH and versionCode is MAJOR*10000 + MINOR*100 + PATCH, so a
+# higher tag is always a higher code (Play rejects an upload that is not above every earlier one).
+#
+# Secrets (repository settings): ANDROID_KEYSTORE_B64 (the upload keystore, base64),
+# ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, and optionally
+# PLAY_SERVICE_ACCOUNT_JSON. Without the last one the bundle is only kept as a workflow artifact.
+
+on:
+  push:
+    tags: ["android-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build, MAJOR.MINOR.PATCH (a tag run takes it from the tag)"
+        required: true
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: Build and upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: version
+        name: Version from the tag
+        run: |
+          raw="${{ github.event.inputs.version || github.ref_name }}"
+          version="${raw#android-v}"
+          version="${version#v}"
+          if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::'$raw' is not android-vMAJOR.MINOR.PATCH (e.g. android-v1.0.0)."
+            exit 1
+          fi
+          code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Building $version (versionCode $code)"
+      - name: Only commits from main are released
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_SHA is not on main. Only merged commits are released."
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests
+        run: ./gradlew jvmTest testDebugUnitTest
+      - name: Decode the upload keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::The ANDROID_KEYSTORE_B64 secret is not set, so the bundle would be unsigned."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+      - name: Bundle
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >
+          ./gradlew :androidApp:bundleRelease
+          -PversionName=${{ steps.version.outputs.name }}
+          -PversionCode=${{ steps.version.outputs.code }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clockingbot-${{ steps.version.outputs.name }}
+          path: |
+            mobile/androidApp/build/outputs/bundle/release/*.aab
+            mobile/androidApp/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+      - name: Upload to Google Play (internal track)
+        if: env.PLAY_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: rfm.thebotslab.clockingbot
+          releaseFiles: mobile/androidApp/build/outputs/bundle/release/*.aab
+          mappingFile: mobile/androidApp/build/outputs/mapping/release/mapping.txt
+          track: internal
+          status: completed

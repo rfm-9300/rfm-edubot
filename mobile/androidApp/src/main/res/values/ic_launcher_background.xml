@@ -1,0 +1,4 @@
+<resources>
+    <!-- The web skin's accent yellow. -->
+    <color name="ic_launcher_background">#F5D90A</color>
+</resources>
