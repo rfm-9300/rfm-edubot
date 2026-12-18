@@ -180,7 +180,11 @@ async function loadModule(tab) {
     }
     state.clientBalances = invoices ? new Map() : null;
   }
-  if (tab === 'suppliers') state.suppliers = await api('/app/api/crm/suppliers');
+  if (tab === 'suppliers') {
+    // The Documents column's figures come with the list; a company without them has none to load.
+    const [suppliers] = await Promise.all([api('/app/api/crm/suppliers'), sdocLoadSummary()]);
+    state.suppliers = suppliers;
+  }
   if (tab === 'employees') {
     const [employees, pending] = await Promise.all([
       api('/app/api/crm/employees'),
@@ -424,11 +428,17 @@ function recordStatusLabel(entity, status) {
   if (entity === 'site_issue' || entity === 'issue') return issueStatusLabel(status);
   if (entity === 'change_order' || entity === 'change') return changeStatusLabel(status);
   if (entity === 'measurement') return measurementStatusLabel(status);
+  if (entity === 'project_task') return ptkStatusLabel(status);
+  if (entity === 'supplier_document') return sdocStatusLabel(status);
+  if (entity === 'quality_check') return qcOr(`status.${status}`, status);
+  if (entity === 'purchase_package') return prcPackageStatusLabel(status);
+  if (entity === 'purchase_order') return prcOrderStateLabel(status);
   return status;
 }
 const AGENT_SUBJECT_MODULES = {
   client: 'clients', quote: 'quotes', invoice: 'invoices', payment: 'payments', booking: 'bookings', service: 'services', conversation: 'conversations', email: 'email',
-  project: 'projects', site_log: 'site-diary', site_issue: 'site-issues', change_order: 'change-orders', measurement: 'measurements',
+  project: 'projects', project_task: 'projects', meeting: 'projects', site_log: 'site-diary', site_issue: 'site-issues', change_order: 'change-orders', measurement: 'measurements',
+  supplier_document: 'suppliers', quality_check: 'site-issues', purchase_package: 'suppliers', purchase_order: 'suppliers',
 };
 const AGENT_SUBJECT_OPENERS = {
   client: id => openClientDrawer(id),
@@ -438,10 +448,16 @@ const AGENT_SUBJECT_OPENERS = {
   booking: id => openBookingById(id),
   service: id => openServiceDetail(id),
   project: id => openProjectDrawer(id),
+  project_task: id => openProjectTaskById(id),
+  meeting: id => openMeetingById(id),
   site_log: id => openDiaryEntry(id),
   site_issue: id => openIssueDetail(id),
   change_order: id => openChangeDetail(id),
   measurement: id => openMeasurementDetail(id),
+  supplier_document: id => openSupplierDocumentById(id),
+  quality_check: id => openCheckById(id),
+  purchase_package: id => openPackageById(id),
+  purchase_order: id => openOrderById(id),
 };
 // Trail keys are `${type}:${id}` like subjects (Building's drawers use shorter types), so a run opened from its own
 // record doesn't link back to it.

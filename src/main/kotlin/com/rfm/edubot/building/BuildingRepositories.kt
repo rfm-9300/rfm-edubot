@@ -224,6 +224,10 @@ class SitePhotoRepository(mongo: MongoModule, private val tenantId: ObjectId) {
     suspend fun forIssue(issueId: ObjectId): List<SitePhoto> =
         collection.find(scoped(Filters.eq("issueId", issueId))).sort(Document("createdAt", 1)).toList().map { it.toPhoto() }
 
+    /** The photos that are evidence for [checkIds], oldest first. */
+    suspend fun forChecks(checkIds: Collection<ObjectId>): List<SitePhoto> =
+        if (checkIds.isEmpty()) emptyList() else collection.find(scoped(Filters.`in`("checkId", checkIds.distinct()))).sort(Document("createdAt", 1)).toList().map { it.toPhoto() }
+
     suspend fun findById(id: ObjectId): SitePhoto? = collection.find(scoped(Filters.eq("_id", id))).firstOrNull()?.toPhoto()
 
     suspend fun count(projectId: ObjectId): Long = collection.countDocuments(scoped(Filters.eq("projectId", projectId)))
@@ -246,6 +250,11 @@ class SitePhotoRepository(mongo: MongoModule, private val tenantId: ObjectId) {
     /** A deleted diary day or issue leaves its photos in the project's gallery. */
     suspend fun detach(field: String, id: ObjectId) {
         collection.updateMany(scoped(Filters.eq(field, id)), Updates.set(field, null))
+    }
+
+    /** A deleted check leaves its photos in the project's gallery, no longer of any point. */
+    suspend fun detachCheck(checkId: ObjectId) {
+        collection.updateMany(scoped(Filters.eq("checkId", checkId)), Updates.combine(Updates.set("checkId", null), Updates.set("checkItemId", null)))
     }
 
     suspend fun deleteForProject(projectId: ObjectId): List<SitePhoto> {
@@ -300,6 +309,11 @@ class SiteIssueRepository(mongo: MongoModule, private val tenantId: ObjectId) {
     }
 
     suspend fun findById(id: ObjectId): SiteIssue? = collection.find(scoped(Filters.eq("_id", id))).firstOrNull()?.toIssue()
+
+    suspend fun byIds(ids: Collection<ObjectId>): Map<ObjectId, SiteIssue> {
+        if (ids.isEmpty()) return emptyMap()
+        return collection.find(scoped(Filters.`in`("_id", ids.distinct()))).toList().map { it.toIssue() }.associateBy { it.id }
+    }
 
     suspend fun insert(issue: SiteIssue) {
         collection.insertOne(issue.toDocument())
@@ -613,6 +627,7 @@ private fun Project.toDocument(): Document = Document("_id", id)
     )
     .append("costBudgetCents", costBudgetCents)
     .append("laborRateCents", laborRateCents)
+    .append("remainingCostCents", remainingCostCents)
     .append("siteIds", siteIds)
     .append("manualProgressPct", manualProgressPct)
     .append(
@@ -669,6 +684,7 @@ private fun Document.toProject(): Project {
         },
         costBudgetCents = (get("costBudgetCents") as? Number)?.toLong(),
         laborRateCents = (get("laborRateCents") as? Number)?.toLong(),
+        remainingCostCents = (get("remainingCostCents") as? Number)?.toLong(),
         siteIds = getList("siteIds", ObjectId::class.java).orEmpty(),
         manualProgressPct = int("manualProgressPct") ?: 0,
         phases = docs("phases").map {
@@ -742,6 +758,8 @@ private fun SitePhoto.toDocument(): Document = Document("_id", id)
     .append("projectId", projectId)
     .append("logId", logId)
     .append("issueId", issueId)
+    .append("checkId", checkId)
+    .append("checkItemId", checkItemId)
     .append("phaseId", phaseId)
     .append("caption", caption)
     .append("day", day.toString())
@@ -759,6 +777,8 @@ private fun Document.toPhoto() = SitePhoto(
     projectId = getObjectId("projectId"),
     logId = objectId("logId"),
     issueId = objectId("issueId"),
+    checkId = objectId("checkId"),
+    checkItemId = getString("checkItemId"),
     phaseId = getString("phaseId"),
     caption = getString("caption"),
     day = LocalDate.parse(getString("day")),
@@ -785,6 +805,8 @@ private fun SiteIssue.toDocument(): Document = Document("_id", id)
     .append("employeeId", employeeId)
     .append("supplierId", supplierId)
     .append("dueDate", dueDate?.toString())
+    .append("checkId", checkId)
+    .append("checkItemId", checkItemId)
     .append("resolvedAt", resolvedAt?.toDate())
     .append("closedAt", closedAt?.toDate())
     .append(
@@ -813,6 +835,8 @@ private fun Document.toIssue() = SiteIssue(
     employeeId = objectId("employeeId"),
     supplierId = objectId("supplierId"),
     dueDate = day("dueDate"),
+    checkId = objectId("checkId"),
+    checkItemId = getString("checkItemId"),
     resolvedAt = instantOrNull("resolvedAt"),
     closedAt = instantOrNull("closedAt"),
     history = docs("history").map {

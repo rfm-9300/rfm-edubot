@@ -77,6 +77,18 @@ class ProjectService(private val records: BuildingRecords, private val store: Ph
         return outcome.outcome()
     }
 
+    /**
+     * What the team says is still to be spent on the job for the forecast, in euros: zero is a real answer (nothing more to
+     * come) and null goes back to the suggestion. A negative, non-finite or absurd value is `invalid_remaining`.
+     */
+    suspend fun setRemainingCost(id: ObjectId, eur: Double?, stamp: Stamp): Outcome<Project> {
+        if (eur != null && (!eur.isFinite() || eur < 0 || eur > BuildingLimits.PRICE_EUR)) return invalid("invalid_remaining", "remainingCostEur")
+        val cents = eur?.let { (it * 100).roundToLong() }
+        val outcome = records.projects.update(id) { current -> ProjectChange.Ok(current.copy(remainingCostCents = cents, updatedAt = stamp.now)) }
+        if (outcome is ProjectChange.Ok) records.events.projectUpdated(outcome.project)
+        return outcome.outcome()
+    }
+
     /** Turns the client's link on, with the token it had before, or a new one. */
     suspend fun share(id: ObjectId, stamp: Stamp): Outcome<Project> =
         shareChange(id, ShareActions.ON) { current ->
@@ -112,10 +124,18 @@ class ProjectService(private val records: BuildingRecords, private val store: Ph
     suspend fun delete(id: ObjectId, companySlug: String): Outcome<Unit> {
         val project = records.projects.findById(id) ?: return Outcome.NotFound
         if (records.measurements.count(project.id) > 0) return conflict("in_use")
+        if (records.purchaseOrders.hasLive(project.id)) return conflict("has_purchases")
         records.logs.deleteForProject(project.id)
         records.issues.deleteForProject(project.id)
         records.changes.deleteForProject(project.id)
         records.reports.deleteForProject(project.id)
+        records.schedules.deleteForProject(project.id)
+        records.tasks.deleteForProject(project.id)
+        records.meetings.deleteForProject(project.id)
+        records.qualityChecks.deleteForProject(project.id)
+        records.priceRequests.deleteForProject(project.id)
+        records.purchaseOrders.deleteForProject(project.id)
+        records.purchasePackages.deleteForProject(project.id)
         records.photos.deleteForProject(project.id)
         store.deleteProject(companySlug, project.id)
         records.payments.clearProject(project.id)

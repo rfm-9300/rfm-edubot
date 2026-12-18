@@ -39,6 +39,15 @@ class BuildingDocuments(private val records: BuildingRecords, private val store:
         return BuildingDocument("change-${change.number}-${project.number}.pdf", BuildingPdf(template, locale).changeOrder(sheet))
     }
 
+    /** A purchase order as the supplier receives it: the lines at the prices offered, what is expected when, and boxes for both signatures. */
+    suspend fun purchaseOrder(id: ObjectId, template: DocumentTemplate, locale: String, stamp: Stamp): BuildingDocument? {
+        val order = records.purchaseOrders.findById(id) ?: return null
+        val pack = records.purchasePackages.findById(order.packageId) ?: return null
+        val project = records.projects.findById(order.projectId) ?: return null
+        val sheet = OrderSheet(order, pack, project, records.suppliers.findById(order.supplierId), stamp.day(order.issuedAt))
+        return BuildingDocument("order-${order.number}-${project.number}.pdf", BuildingPdf(template, locale).purchaseOrder(sheet))
+    }
+
     /** The project's diary from [from] (30 days before [to] when null) to [to] (today when null). */
     suspend fun diary(projectId: ObjectId?, from: LocalDate?, to: LocalDate?, template: DocumentTemplate, locale: String, stamp: Stamp): Outcome<BuildingDocument> {
         val project = projectId?.let { records.projects.findById(it) } ?: return invalid("project_not_found")

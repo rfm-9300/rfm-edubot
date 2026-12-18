@@ -683,7 +683,9 @@ Phase 2 (PR #89) adds:
 - **PDFs** of a measurement and of a project's diary (`BuildingPdf`), in the company's language.
 - **Job costing** (`/building/projects/{id}/costs`): payments that name the project, hours clocked at
   the project's work sites at its labour rate, the budget and the margins. Building reads the time
-  clock; the time clock never imports Building.
+  clock; the time clock never imports Building. With Purchasing the costs also carry a **forecast**
+  (`CostForecast`, pure): spent, plus what the project's orders commit above their suppliers' bills, plus what
+  the team says is still to come (`PUT …/costs/remaining`).
 - **Client updates** (`ProjectReportRoutes`): the AI drafts one from what the client may read, within
   the monthly token budget (usage source `building`), and the team posts it to the client's page.
 - **My sites** (`MySitesRoutes`, `/app/api/portal/sites`): an employee page for the projects they
@@ -704,6 +706,165 @@ The third parties' round (2026-11-20) adds:
 - **Proof** (`LinkProof`): the address and browser behind every answer from a link, for the team only.
 - **The activity log** reads the same events ([wiki/activity-log.md](../wiki/activity-log.md)); Building's
   edits, deletes and link changes append history-only ones.
+
+The plan of activities (2026-12-17) adds, under a project's **Activities** tab
+([wiki/building-projects.md](../wiki/building-projects.md#schedule-and-critical-path)):
+
+- **A plan per project** (`building.schedules`, one document, `ScheduleService`): activities with a length in
+  working days, links (finish-to-start, start-to-start, finish-to-finish, start-to-finish, with lag), a work
+  calendar, constraints, progress (by activity or by zone), actual days and a baseline. Dates, float and the
+  critical path are computed on read by `ScheduleEngine` over a working-day axis (`WorkAxis`) and never stored;
+  every write answers with the recomputed plan and keeps the phases it feeds in step.
+- **Files in and out** (`ScheduleExchange` over `office/`): a workbook or an MS Project XML in, the same two out.
+- **`ScheduleWatch`** (lease `building-schedule-watch`, hourly) appends `project.critical_delayed` when critical
+  activities fall more than two working days behind the baseline.
+
+```mermaid
+flowchart LR
+    UI["Activities tab<br/>(schedule.js)"] -->|"/building/projects/{id}/schedule"| R[ScheduleRoutes]
+    R --> S[ScheduleService]
+    S --> E[ScheduleEngine<br/>critical path on WorkAxis]
+    S --> P[(building.schedules)]
+    S -->|"phases fed by activities"| PR[(building.projects)]
+    S -->|"history-only events"| L[(domain_events)]
+    W["ScheduleWatch<br/>hourly, on a lease"] --> E
+    W -->|"project.critical_delayed"| L
+    X["Excel / MS Project XML"] <-->|"ScheduleExchange"| S
+```
+
+Tasks and meeting minutes (2026-12-17) add, under a project's **Tasks** and **Meetings** tabs
+([wiki/building-projects.md](../wiki/building-projects.md#tasks-and-meetings)):
+
+- **Tasks** (`building.tasks`, `TaskService`): a title, an owner (an employee), a due day, a priority and a status,
+  numbered per company. **Minutes** (`building.meetings`, `MeetingService`): a date, attendees, the points discussed and
+  decisions; a decision becomes a task in one request and keeps its link, written with a guarded replace.
+- **`TaskWatch`** (lease `building-task-watch`, hourly) counts a late open task's working days on the project's calendar:
+  from one it appends `task.overdue`, from two `task.escalated` and notifies the company's admins (`task_escalated`).
+  The task's `chased` level makes each step happen once, through a compare-and-set.
+
+```mermaid
+flowchart LR
+    UI["Tasks and Meetings tabs<br/>(tasks.js)"] -->|"/building/projects/{id}/tasks, /meetings"| R[TaskRoutes]
+    R --> TS[TaskService]
+    R --> MS[MeetingService]
+    MS -->|"decision to task"| TS
+    TS --> T[(building.tasks)]
+    MS --> M[(building.meetings)]
+    TS & MS -->|"task.*, meeting.*"| L[(domain_events)]
+    W["TaskWatch<br/>hourly, on a lease"] -->|"overdue after 1, escalated after 2 working days"| L
+    W -->|"task_escalated"| N[(notifications)]
+```
+
+Supplier documents (2026-12-17) are the first piece of purchasing: a **Documents** tab on a supplier's record, for the papers a
+supplier gave the company, each with the last day it is valid and, optionally, one file
+([wiki/building-purchasing.md](../wiki/building-purchasing.md)). They need both the Suppliers and the Projects module.
+
+- **Documents** (`building.supplier_documents`, `SupplierDocumentService`): kind, title, reference, issuer, issue and expiry
+  days, notes, the file and `alerted`. The file (PDF, JPEG or PNG, told apart by its first bytes, 8 MB at most) is on the PDF
+  volume at `<PDF_STORAGE_PATH>/<slug>/suppliers/<supplier id>/`, outside the Mongo backups; replacing it writes the new one
+  before the old one goes. A supplier that has documents can't be hard-deleted, only archived.
+- **`SupplierDocumentWatch`** (lease `supplier-document-watch`, hourly) finds the documents that end within 60 days or already
+  ended, works out how many of the lines 60, 30 and 15 days they have crossed (4: ended) and, past the `alerted` step they
+  carry, appends `supplier_document.expiring` or `.expired` and notifies the company's admins. `alerted` moves through a
+  compare-and-set, so each line is said once; typing a new expiry day counts as having seen where it stands.
+
+```mermaid
+flowchart LR
+    UI["Documents tab, suppliers' list column<br/>(supplier-documents.js, in payees.js)"] -->|"/building/suppliers/{id}/documents, /supplier-documents/..."| R[SupplierDocumentRoutes]
+    R --> DS[SupplierDocumentService]
+    DS --> D[(building.supplier_documents)]
+    DS --> F[("PDF volume<br/>suppliers/{id}/")]
+    DS -->|"supplier_document.added, .updated, .deleted"| L[(domain_events)]
+    W["SupplierDocumentWatch<br/>hourly, on a lease"] -->|"expiring at 60, 30, 15 days; expired"| L
+    W -->|"supplier_document_expiring, _expired"| N[(notifications)]
+```
+
+Quality checks (2026-12-18) add a **Quality** tab to a project: lists of points a company inspects, answered conform, non-conform
+or not applicable, with notes and photos, signed off when done ([wiki/building-quality.md](../wiki/building-quality.md)). They
+need the Projects and the Site issues module.
+
+- **Templates** (`building.quality_templates`) belong to the company; a **check** (`building.quality_checks`, `QualityService`)
+  belongs to a project, is numbered per company (`FV-001`) and keeps its own copy of a template's points.
+- **`QualityRules`** is the one place that says what stands between a check and its signature (no points, a point pending, a
+  non-conform point with no live issue, a photo missing, hidden work that is not all conform); the service and the page's
+  list of reasons both come from it. A signed-off check is locked: it changes only through a **correction** that keeps who,
+  when, why and what changed, re-checked against the photo and covered-work rules.
+- A **non-conformity** is an issue raised from a point through `SiteIssueService` (`checkId`, `checkItemId` on the issue, the
+  issue's id on the point), with an owner and a day both required. A project photo can be evidence for a check or one of its
+  points (`checkId`, `checkItemId` on `building.photos`) and can't be deleted once the check is signed off.
+
+```mermaid
+flowchart LR
+    UI["Quality tab<br/>(quality.js)"] -->|"/building/quality/templates, /projects/{id}/quality, /quality/checks/..."| R[QualityRoutes]
+    R --> QS[QualityService]
+    QS --> QR[QualityRules]
+    QS --> T[(building.quality_templates)]
+    QS --> C[(building.quality_checks)]
+    QS -->|"raise a non-conformity"| IS[SiteIssueService]
+    IS --> I[(building.issues)]
+    QS -->|"evidence"| P[(building.photos)]
+    QS -->|"quality_check.created, .updated, .deleted, .signed_off, .corrected"| L[(domain_events)]
+```
+
+Procurement (2026-12-18) adds a **Purchasing** tab to a project: its budget cut into packages, the suppliers asked for a price on
+each, their offers side by side, an award that says who supplies what, and the orders that award issues with what is delivered and
+invoiced against them ([wiki/building-procurement.md](../wiki/building-procurement.md)). It needs the Projects and the Suppliers module.
+
+- A **package** (`building.purchase_packages`, `PC-001`) belongs to a project and holds its lines (a line may remember the contract
+  line it buys); a **price request** (`building.price_requests`) is one supplier asked about one package, with their offer or
+  refusal, and is unique per package and supplier; a **purchase order** (`building.purchase_orders`, `EC-001`) is one supplier's
+  share of an award, with its stage, deliveries and invoices. The company's **rules for buying** (the approval limit, whether
+  an expired paper blocks an award) are one document in `building.procurement_settings`.
+- **`ProcurementRules`** is the arithmetic and the words, with no storage: where a package stands, where an order stands, what an
+  offer comes to, who is cheapest per line, what an award costs, and whether an order's invoices agree with what was ordered
+  and delivered. Nothing of a status is stored, so it can't drift from the requests, the award and the orders.
+- **`ProcurementService`** keeps the rules that need a write: an award needs a price for every line; above the company's limit
+  only an admin's award is final and anyone else's waits (`IN_APPROVAL`, with a bell notification to the admins); an expired paper
+  of a chosen supplier has to be acknowledged or, if the company says so, blocks the award; an approved award issues one order per
+  supplier at the offered prices; a delivery can't exceed what was ordered; an invoice number can't be entered twice for the same
+  supplier (the `(supplierId, invoices.key)` index serves that lookup); an order with a delivery or an invoice can't be cancelled.
+  Every write is a compare-and-set on the stored document.
+- A supplier can answer a price request from **their own link**, the one their site issues use (`/app/share/issues/{token}`, no
+  account): `SupplierIssueRoutes` takes the offer or the refusal, `ProcurementService.answerFromLink` and `declineFromLink` store it
+  with the name typed and the proof of where it came from (`LinkProof`), and the team is told in the bell and the activity log. The
+  page shows what is asked, never the budget prices or the other suppliers' offers. The team makes and emails the link from a
+  request, under Purchasing's own modules.
+- **`PurchaseOrderWatch`** (lease `purchase-order-watch`, hourly) finds the open orders of planned and active projects that were
+  expected before today and are not delivered in full and, once per expected day, appends `purchase_order.late` and notifies the
+  company's admins. The day it was told for is kept on the order (`lateAlertedFor`) and moved through a compare-and-set that
+  leaves `updatedAt` alone.
+- A package can **supply an activity of the project's plan** (`activityId`). The day its award is due is the plan's own
+  (`ScheduledActivity.awardBy`, the activity's latest start less its lead time), worked out when asked
+  (`ProcurementRules.awardDeadline`) and never stored, so it moves with the plan. **`PurchaseDeadlineWatch`** (lease
+  `purchase-deadline-watch`, hourly) finds the packages with a linked activity and no approved award in planned and active projects
+  and, once when fewer than ten days are left and once more when the day passes (or the work begins unawarded), appends
+  `purchase_package.deadline_near` / `.deadline_passed` and notifies the company's admins. What was told is kept on the package
+  (`deadlineAlert`: the award day and a level) and moved through a compare-and-set that leaves `updatedAt` alone.
+
+```mermaid
+flowchart LR
+    UI["Purchasing tab<br/>(procurement.js, in projects.js)"] -->|"/building/projects/{id}/purchasing, /purchasing/..."| R[ProcurementRoutes]
+    R --> PS[ProcurementService]
+    PS --> PR[ProcurementRules]
+    PS --> PK[(building.purchase_packages)]
+    PS --> RQ[(building.price_requests)]
+    PS --> OR[(building.purchase_orders)]
+    PS --> ST[(building.procurement_settings)]
+    PS -->|"contract lines, numbers"| PJ[(building.projects, crm.sequences)]
+    PS -->|"expired papers of a chosen supplier"| SD[(building.supplier_documents)]
+    PW["PurchaseOrderWatch<br/>hourly, on a lease"] -->|"open orders expected before today"| OR
+    PW -->|"purchase_order.late"| L
+    PW -->|"procurement_order_late"| N
+    DW["PurchaseDeadlineWatch<br/>hourly, on a lease"] -->|"packages with an activity and no approved award"| PK
+    DW -->|"awardBy of the activity"| SC[(building.schedules)]
+    DW -->|"purchase_package.deadline_near, .deadline_passed"| L
+    DW -->|"procurement_deadline_near, procurement_deadline_passed"| N
+    SP["Supplier's page<br/>(share/requests.js, no account)"] -->|"/app/share/issues/{token}/requests/{id}/offer, /decline"| SR[SupplierIssueRoutes]
+    SR -->|"answerFromLink, declineFromLink"| PS
+    PS -->|"award waiting for an admin, a supplier's answer"| N[(notifications)]
+    PS -->|"purchase_package.*, purchase_order.*"| L[(domain_events)]
+    R -->|"order as PDF"| BD[BuildingDocuments]
+```
 
 Photos are shrunk in the browser and stored on the PDF volume (`<PDF_STORAGE_PATH>/<slug>/building/`),
 outside the Mongo backups. Home shows a Projects card and Needs-you rows for delayed projects, overdue
@@ -992,12 +1153,22 @@ flowchart LR
 | `timesheets.settings` | A company's time clock rules | `_id` = tenant id |
 | `building.projects` | Projects: status, client, quote, manager, address, planned and actual dates, `contract[]` lines, retention and its `retentionReleases[]`, cost budget, labour rate, the time clock's `siteIds`, `phases[]` (dates, progress, weight), the client's link (`share.token`, enabled, `showBudget`), `watchedHealth`, `version` | unique `(tenantId, number)`; `tenantId+status+updatedAt`; `tenantId+clientId`; `tenantId+quoteId`; unique partial `share.token` |
 | `building.site_logs` | Site diary entries, one per project and company-local `day`: weather, workers, work done, other notes, lost hours, `shared`, `progress[]` (phase from → to) | unique `(tenantId, projectId, day)`; `tenantId+day` |
-| `building.photos` | Photo metadata (the files are on the PDF volume): project, diary day, issue or phase, caption, day, `shared`, paths, size | `tenantId+projectId+day`; `tenantId+logId`; `tenantId+issueId` |
-| `building.issues` | Issues: kind, priority, status, phase, employee or supplier, due date, `history[]` (each step's `via` and, from the supplier's link, `proof`) | unique `(tenantId, number)`; `tenantId+projectId+status`; `tenantId+status+dueDate` |
+| `building.photos` | Photo metadata (the files are on the PDF volume): project, diary day, issue, quality check (and the point) or phase, caption, day, `shared`, paths, size | `tenantId+projectId+day`; `tenantId+logId`; `tenantId+issueId`; sparse `tenantId+checkId` |
+| `building.issues` | Issues: kind, priority, status, phase, employee or supplier, due date, the quality check and point it was raised from, `history[]` (each step's `via` and, from the supplier's link, `proof`) | unique `(tenantId, number)`; `tenantId+projectId+status`; `tenantId+status+dueDate` |
 | `building.change_orders` | Change orders: kind (addition, omission), `items[]`, total, days, status, who decided, when, how (`decidedVia`) and from where (`decisionProof`), the client's approval link (`approval.token`) | unique `(tenantId, number)`; `tenantId+projectId+status`; unique partial `approval.token` |
 | `building.reports` | Updates for a project's client: period, text, who posted it and when | `tenantId+projectId+postedAt` |
 | `building.measurements` | Measurements: number per project, period end, `lines[]` (quantity contracted, previous and to date), retention, totals, status, who approved it and how (`approvedVia`, `approvalProof`), the client's link (`approval.token`) and `dispute`, the invoice | unique `(tenantId, projectId, number)`; `tenantId+status`; `tenantId+invoiceId`; unique partial `approval.token` |
 | `building.supplier_links` | A supplier's link to the issues assigned to them: supplier, `token`, who made it and when | unique `(tenantId, supplierId)`; unique `token` |
+| `building.schedules` | A project's plan of activities: start, work calendar (days and holidays), `activities[]` (code, name, group, phase, length in working days, `links[]`, no-earlier-than day, progress, `zones[]`, actual days, people, lead days, baseline dates), when and by whom the baseline was fixed, `watchedLate`, `version` | unique `(tenantId, projectId)` |
+| `building.tasks` | What people owe a project: number (`TF-001`), title, notes, priority, status, owner (employee), due day, the minutes and decision it came from, who completed it and when, `chased` (how far `TaskWatch` went: 0, 1, 2) | `(tenantId, projectId, status)`; `(tenantId, status, dueDate)`; sparse `(tenantId, meetingId)` |
+| `building.supplier_documents` | A paper a supplier gave the company: supplier, kind, title, reference, issuer, issue day, expiry day (the last valid day), notes, the file (path, name, type, size) and `alerted` (how far `SupplierDocumentWatch` went: 0 to 3 for the 60, 30 and 15-day lines, 4 once ended) | `(tenantId, supplierId)`; `(tenantId, expiresOn)` |
+| `building.quality_templates` | A company's list of points to inspect: name, kind (checklist, hidden work), description, `items[]` (id, text, photo required) | `(tenantId, name)` |
+| `building.quality_checks` | A project's inspections: number (`FV-001`), title, kind, status (open, signed off), the template it came from, place, phase, inspector (employee), day, `items[]` (id, text, photo required, result, note, the issue raised), notes, who signed off and when, `corrections[]` (who, when, why, the points changed) | `(tenantId, projectId, date)` |
+| `building.purchase_packages` | A project's package of lines to buy: number (`PC-001`), name, kind (goods and materials, or a subcontract), the day it is needed, `items[]` (id, description, quantity, unit, budget price per unit, the contract line it buys), notes, the `award` (who supplies each item, the total, who proposed and decided it, `PROPOSED`/`APPROVED`, the expired papers acknowledged, a rejection with its reason), `activityId` (the plan activity it supplies), `deadlineAlert` (the award day, or `started`, and how far the watch has told it) | `(tenantId, projectId, createdAt)` |
+| `building.price_requests` | One supplier asked for a price on one package: when and by whom, status (asked, received, declined), the offer (a price per item, lead time, validity, exclusions, notes, and whether the team typed it or the supplier from their own link) or the reason for declining | unique `(tenantId, packageId, supplierId)`, `(tenantId, supplierId)` |
+| `building.purchase_orders` | An award's order to one supplier: number (`EC-001`), the package, `lines[]` (item, quantity, unit, unit price), status (open, closed, cancelled), stage (ordered, drawings, measures check, manufacturing, dispatched), expected and installed days, `deliveries[]` (date, reference, lines delivered), `invoices[]` (number, normalised `key`, date, amount), `lateAlertedFor` (the expected day the watch told the team about) | `(tenantId, projectId, issuedAt)`, `(tenantId, packageId)`, `(tenantId, supplierId, invoices.key)`, `(tenantId, status, expectedOn)` |
+| `building.procurement_settings` | A company's rules for buying: the approval limit (zero for none) and whether an expired paper blocks an award | unique `tenantId` |
+| `building.meetings` | A project's meeting minutes: number (`AT-001`), title, date, place, `attendees[]` (name, optional employee), `points[]`, `decisions[]` (id, text, the task it became), notes | `(tenantId, projectId, date desc)` |
 | `instagram.media` | Cached Instagram posts for the comments inbox | unique `(tenantId, mediaId)` |
 | `instagram.comments` | Comments on connected-account media | unique `(tenantId, commentId)` |
 | `domain_events` | Business event outbox and the activity log: type, subject, related records, actor (dashboard user, operator, bot, agent, system, a client or a supplier through a link; `via` the assistant), payload, depth, dispatch state (`NONE` for history-only types) | `dispatch.status+occurredAt`; `tenantId+subject+occurredAt`; `tenantId+actor.type+occurredAt`; `tenantId+occurredAt+_id`; `tenantId+actor.id+occurredAt`; TTL 365 days |

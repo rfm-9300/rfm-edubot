@@ -9,14 +9,21 @@ import com.rfm.edubot.building.ChangeOrderService
 import com.rfm.edubot.building.MeasurementService
 import com.rfm.edubot.building.Outcome
 import com.rfm.edubot.building.PhotoStore
+import com.rfm.edubot.building.ProcurementService
+import com.rfm.edubot.building.ScheduleService
 import com.rfm.edubot.building.ProjectCostsService
 import com.rfm.edubot.building.ProjectReportService
 import com.rfm.edubot.building.ProjectService
+import com.rfm.edubot.building.QualityService
 import com.rfm.edubot.building.SiteDiaryService
 import com.rfm.edubot.building.SiteIssueService
 import com.rfm.edubot.building.SitePhotoService
+import com.rfm.edubot.building.MeetingService
 import com.rfm.edubot.building.Stamp
+import com.rfm.edubot.building.SupplierDocumentService
+import com.rfm.edubot.building.SupplierDocumentStore
 import com.rfm.edubot.building.SupplierLinkService
+import com.rfm.edubot.building.TaskService
 import com.rfm.edubot.building.model.LinkProof
 import com.rfm.edubot.dashboard.DashboardContext
 import com.rfm.edubot.dashboard.DashboardDeps
@@ -48,6 +55,7 @@ internal class TenantBuilding(private val mongo: MongoModule, val ctx: Dashboard
     val records = BuildingRecords(mongo, tenant.id)
     val stamp = Stamp(ctx.user?.email ?: OPERATOR, SystemClock.now(), tenant.zone())
     val store = PhotoStore(storagePath)
+    private val documentStore = SupplierDocumentStore(storagePath)
 
     val projects: ProjectService get() = ProjectService(records, store)
     val photos: SitePhotoService get() = SitePhotoService(records, store)
@@ -58,6 +66,12 @@ internal class TenantBuilding(private val mongo: MongoModule, val ctx: Dashboard
     val documents: BuildingDocuments get() = BuildingDocuments(records, store)
     val costs: ProjectCostsService get() = ProjectCostsService(records)
     val supplierLinks: SupplierLinkService get() = SupplierLinkService(records)
+    val schedule: ScheduleService get() = ScheduleService(records)
+    val tasks: TaskService get() = TaskService(records)
+    val meetings: MeetingService get() = MeetingService(records)
+    val quality: QualityService get() = QualityService(records)
+    val procurement: ProcurementService get() = ProcurementService(records)
+    val supplierDocuments: SupplierDocumentService get() = SupplierDocumentService(records, documentStore)
 
     fun reports(ai: AiClient): ProjectReportService = ProjectReportService(records, ai, TenantUsageRepository(mongo, tenant.id))
     val template: DocumentTemplate get() = tenant.documentTemplate.withCompanyFallback(tenant.name)

@@ -92,6 +92,11 @@ data class Project(
     val costBudgetCents: Long? = null,
     /** What an hour of the team's work costs on this job; hours clocked at [siteIds] cost this much each. */
     val laborRateCents: Long? = null,
+    /**
+     * What the team says is still to be spent on the job beyond what is spent and committed, for the forecast; zero is an answer
+     * (nothing more to come). Null leaves it to the suggestion: the budget less what is spent and committed.
+     */
+    val remainingCostCents: Long? = null,
     /** The time clock's work sites of this job: shifts clocked at them are its hours. A site is one project's. */
     val siteIds: List<ObjectId> = emptyList(),
     val manualProgressPct: Int = 0,
@@ -141,13 +146,16 @@ data class SiteLogEntry(
     val updatedAt: Instant,
 )
 
-/** A photo of a project, on disk beside the company's logo; optionally of a diary day, an issue or a phase. */
+/** A photo of a project, on disk beside the company's logo; optionally of a diary day, an issue, a point of a quality check or a phase. */
 data class SitePhoto(
     val id: ObjectId = ObjectId(),
     val tenantId: ObjectId,
     val projectId: ObjectId,
     val logId: ObjectId? = null,
     val issueId: ObjectId? = null,
+    /** The quality check it is evidence for and, when it is of one point, which ([checkItemId]). */
+    val checkId: ObjectId? = null,
+    val checkItemId: String? = null,
     val phaseId: String? = null,
     val caption: String? = null,
     /** Company-local day it was taken (the upload's, when the browser didn't say). */
@@ -197,6 +205,9 @@ data class SiteIssue(
     val employeeId: ObjectId? = null,
     val supplierId: ObjectId? = null,
     val dueDate: LocalDate? = null,
+    /** The quality check point this non-conformity was raised from ([checkItemId] says which), when it came from one. */
+    val checkId: ObjectId? = null,
+    val checkItemId: String? = null,
     val resolvedAt: Instant? = null,
     val closedAt: Instant? = null,
     val history: List<IssueEvent> = emptyList(),

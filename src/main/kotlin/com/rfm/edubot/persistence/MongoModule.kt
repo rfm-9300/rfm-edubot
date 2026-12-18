@@ -289,6 +289,35 @@ class MongoModule(config: AppConfig.MongoConfig) {
                 Document("approval.token", 1),
                 IndexOptions().unique(true).partialFilterExpression(Document("approval.token", Document("\$type", "string"))),
             )
+            // One plan per project: two people creating it at once leave one.
+            db.getCollection<Document>("building.schedules").createIndex(Document("tenantId", 1).append("projectId", 1), IndexOptions().unique(true))
+            // A project's tasks by who owes them and when, and the open ones the hourly watch looks at; its meetings by day.
+            val tasks = db.getCollection<Document>("building.tasks")
+            tasks.createIndex(Document("tenantId", 1).append("projectId", 1).append("status", 1))
+            tasks.createIndex(Document("tenantId", 1).append("status", 1).append("dueDate", 1))
+            tasks.createIndex(Document("tenantId", 1).append("meetingId", 1), IndexOptions().sparse(true))
+            db.getCollection<Document>("building.meetings").createIndex(Document("tenantId", 1).append("projectId", 1).append("date", -1))
+            // A company's quality templates by name; a project's checks by day, and the photos that are evidence for a check.
+            db.getCollection<Document>("building.quality_templates").createIndex(Document("tenantId", 1).append("name", 1))
+            db.getCollection<Document>("building.quality_checks").createIndex(Document("tenantId", 1).append("projectId", 1).append("date", -1))
+            sitePhotos.createIndex(Document("tenantId", 1).append("checkId", 1), IndexOptions().sparse(true))
+            // A project's purchase packages; the requests made to suppliers (one per supplier and package, which keeps two people
+            // from asking the same supplier twice); the orders by project, by package and by supplier's invoice number (the duplicate check);
+            // and the company's one set of rules for buying.
+            db.getCollection<Document>("building.purchase_packages").createIndex(Document("tenantId", 1).append("projectId", 1).append("createdAt", 1))
+            val priceRequests = db.getCollection<Document>("building.price_requests")
+            priceRequests.createIndex(Document("tenantId", 1).append("packageId", 1).append("supplierId", 1), IndexOptions().unique(true))
+            priceRequests.createIndex(Document("tenantId", 1).append("supplierId", 1))
+            val purchaseOrders = db.getCollection<Document>("building.purchase_orders")
+            purchaseOrders.createIndex(Document("tenantId", 1).append("projectId", 1).append("issuedAt", -1))
+            purchaseOrders.createIndex(Document("tenantId", 1).append("packageId", 1))
+            purchaseOrders.createIndex(Document("tenantId", 1).append("supplierId", 1).append("invoices.key", 1))
+            purchaseOrders.createIndex(Document("tenantId", 1).append("status", 1).append("expectedOn", 1)) // the hourly watch of late orders
+            db.getCollection<Document>("building.procurement_settings").createIndex(Document("tenantId", 1), IndexOptions().unique(true))
+            // A supplier's documents, and the ones that end soonest, which the daily expiry watch looks at.
+            val supplierDocuments = db.getCollection<Document>("building.supplier_documents")
+            supplierDocuments.createIndex(Document("tenantId", 1).append("supplierId", 1))
+            supplierDocuments.createIndex(Document("tenantId", 1).append("expiresOn", 1))
             val supplierLinks = db.getCollection<Document>("building.supplier_links")
             supplierLinks.createIndex(Document("tenantId", 1).append("supplierId", 1), IndexOptions().unique(true))
             supplierLinks.createIndex(Document("token", 1), IndexOptions().unique(true))

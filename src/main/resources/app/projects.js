@@ -105,8 +105,8 @@ function renderProjects(root) {
 
 let projectRecord = null;
 
-// A project's costs are its bills (payments) and its hours (the time clock).
-const projectCostsOn = () => hasModule('payments') || hasModule('timesheets');
+// A project's costs are its bills (payments) and its hours (the time clock), and what its orders commit (purchasing).
+const projectCostsOn = () => hasModule('payments') || hasModule('timesheets') || hasModule('suppliers');
 
 async function loadProjectRecord(id) {
   const base = '/app/api/building';
@@ -206,11 +206,14 @@ function projectAttention(r) {
 }
 
 function projectTabs(r) {
-  const tabs = [['schedule', bt('tab.schedule'), r.project.phaseCount]];
+  const tabs = [['schedule', bt('tab.schedule'), r.project.phaseCount], ['activities', bt('tab.activities'), planCount(r)],
+    ['tasks', bt('tab.tasks'), ptkOpenCount(r)], ['meetings', bt('tab.meetings'), mtgCount(r)]];
   if (hasModule('site-diary')) tabs.push(['diary', labels['site-diary'], r.diary.length]);
   tabs.push(['photos', bt('tab.photos'), r.photos.length]);
   tabs.push(['reports', bt('tab.reports'), r.reports.length]);
   if (hasModule('site-issues')) tabs.push(['issues', labels['site-issues'], r.issues.filter(i => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length]);
+  if (hasModule('site-issues')) tabs.push(['quality', bt('quality.tab'), qcOpenCount(r)]);
+  if (hasModule('suppliers')) tabs.push(['purchasing', bt('procurement.tab'), prcOpenCount(r)]);
   if (hasModule('change-orders')) tabs.push(['changes', labels['change-orders'], r.changes.length]);
   if (hasModule('measurements')) tabs.push(['measurements', labels.measurements, r.measurements.length]);
   if (projectCostsOn()) tabs.push(['costs', bt('tab.costs'), 0]);
@@ -272,7 +275,7 @@ function projectCostsPane(r) {
       ${budget}
       ${dashFacts([[bt('costs.measured'), fmtEUR(c.measuredEur)], [bt('costs.invoiced'), fmtEUR(c.invoicedEur)], [bt('costs.received'), fmtEUR(c.receivedEur)]], true)}
     </div></section>`;
-  return `<div class="record__stack">${summary}${projectBillsHtml(c.bills)}${projectHoursHtml(c.labour)}<p class="hint">${escapeHTML(bt('costs.hint'))}</p></div>`;
+  return `<div class="record__stack">${summary}${projectForecastHtml(c.forecast)}${projectBillsHtml(c.bills)}${projectHoursHtml(c.labour)}<p class="hint">${escapeHTML(bt('costs.hint'))}</p></div>`;
 }
 
 function projectBillsHtml(bills) {
@@ -422,6 +425,11 @@ function openReportDetail(project, report) {
 function projectPaneHtml(r) {
   const p = r.project;
   if (r.tab === 'schedule') return projectSchedulePane(r);
+  if (r.tab === 'activities') return projectActivitiesPane(r);
+  if (r.tab === 'tasks') return projectTasksPane(r);
+  if (r.tab === 'meetings') return projectMeetingsPane(r);
+  if (r.tab === 'quality') return projectQualityPane(r);
+  if (r.tab === 'purchasing') return projectPurchasingPane(r);
   if (r.tab === 'costs') return projectCostsPane(r);
   if (r.tab === 'reports') return projectReportsPane(r);
   if (r.tab === 'history') return recordHistoryHtml('project', p.id);
@@ -588,6 +596,11 @@ function renderProjectRecord(focusTab = false) {
     if (el.tagName === 'TR') el.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
   });
   if (r.tab === 'photos') wirePhotoGrid(body, r.photos, projectTrailEntry(p, 'photos'), () => {});
+  if (r.tab === 'activities') wireProjectActivities(body, r);
+  if (r.tab === 'tasks') wireProjectTasks(body, r);
+  if (r.tab === 'meetings') wireProjectMeetings(body, r);
+  if (r.tab === 'quality') wireProjectQuality(body, r);
+  if (r.tab === 'purchasing') wireProjectPurchasing(body, r);
   if (r.tab === 'history') hydrateRecordHistory(body, projectTrailEntry(p, 'history'));
   if (focusTab) $('[data-record-tab].is-on', body)?.focus();
 }
@@ -635,6 +648,14 @@ async function projectAct(kind) {
     return openFromProject(() => (today ? openDiaryForm(today) : openDiaryForm(null, { projectId: p.id })));
   }
   if (kind === 'issue') return openFromProject(() => openIssueForm(null, { projectId: p.id }));
+  if (kind === 'task') return openFromProject(() => openProjectTaskForm(p));
+  if (kind === 'meeting') return openFromProject(() => openMeetingForm(p));
+  if (kind === 'check') return openFromProject(() => openCheckForm(p));
+  if (kind === 'templates') return openFromProject(() => openQualityTemplates(p));
+  if (kind === 'package') return openFromProject(() => openPackageForm(p));
+  if (kind === 'from-contract') return openFromProject(() => openFromContractForm(p));
+  if (kind === 'purchasing-rules') return openFromProject(() => openPurchasingRules(p));
+  if (kind === 'remaining' && r.costs?.forecast) return openFromProject(() => openRemainingCostForm(p, r.costs.forecast));
   if (kind === 'change') return openFromProject(() => openChangeForm(null, { projectId: p.id }));
   if (kind === 'measurement') return startMeasurement(p.id, projectTrailEntry(p, 'measurements'));
   if (kind === 'photos') {

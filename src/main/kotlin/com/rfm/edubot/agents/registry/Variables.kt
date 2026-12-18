@@ -97,7 +97,8 @@ object AgentVariables {
         "id" to VarType.ID, "number" to VarType.TEXT, "name" to VarType.TEXT, "status" to VarType.TEXT, "health" to VarType.TEXT,
         "address" to VarType.TEXT, "progressPct" to VarType.NUMBER, "plannedPct" to VarType.NUMBER, "scheduleDays" to VarType.NUMBER,
         "revisedEnd" to VarType.DATE, "daysToEnd" to VarType.NUMBER, "managerName" to VarType.TEXT, "managerPhone" to VarType.TEXT,
-        "openIssues" to VarType.NUMBER, "openIssuesOverdue" to VarType.NUMBER, "contract" to VarType.MONEY, "contractCents" to VarType.NUMBER,
+        "openIssues" to VarType.NUMBER, "openIssuesOverdue" to VarType.NUMBER, "openTasks" to VarType.NUMBER, "openTasksOverdue" to VarType.NUMBER,
+        "contract" to VarType.MONEY, "contractCents" to VarType.NUMBER,
     )
 
     val diary = vars(
@@ -111,6 +112,46 @@ object AgentVariables {
         "id" to VarType.ID, "number" to VarType.TEXT, "title" to VarType.TEXT, "kind" to VarType.TEXT, "priority" to VarType.TEXT,
         "status" to VarType.TEXT, "dueDate" to VarType.DATE, "isOverdue" to VarType.BOOLEAN, "location" to VarType.TEXT,
         "assigneeName" to VarType.TEXT,
+    )
+
+    val task = vars(
+        "task",
+        "id" to VarType.ID, "number" to VarType.TEXT, "title" to VarType.TEXT, "notes" to VarType.TEXT, "priority" to VarType.TEXT,
+        "status" to VarType.TEXT, "dueDate" to VarType.DATE, "isOverdue" to VarType.BOOLEAN, "daysLate" to VarType.NUMBER,
+        "ownerName" to VarType.TEXT, "ownerPhone" to VarType.TEXT, "meetingNumber" to VarType.TEXT,
+    )
+
+    val check = vars(
+        "check",
+        "id" to VarType.ID, "number" to VarType.TEXT, "title" to VarType.TEXT, "kind" to VarType.TEXT, "status" to VarType.TEXT,
+        "day" to VarType.DATE, "location" to VarType.TEXT, "inspectorName" to VarType.TEXT, "inspectorPhone" to VarType.TEXT,
+        "items" to VarType.NUMBER, "conform" to VarType.NUMBER, "nonConform" to VarType.NUMBER, "notApplicable" to VarType.NUMBER,
+        "pending" to VarType.NUMBER, "openNonConformities" to VarType.NUMBER, "signedOffBy" to VarType.TEXT, "corrections" to VarType.NUMBER,
+    )
+
+    val purchase = vars(
+        "purchase",
+        "id" to VarType.ID, "number" to VarType.TEXT, "name" to VarType.TEXT, "kind" to VarType.TEXT, "status" to VarType.TEXT,
+        "itemCount" to VarType.NUMBER, "budget" to VarType.MONEY, "budgetCents" to VarType.NUMBER, "needBy" to VarType.DATE,
+        "asked" to VarType.NUMBER, "offers" to VarType.NUMBER, "award" to VarType.MONEY, "awardCents" to VarType.NUMBER,
+        "proposedBy" to VarType.TEXT, "decidedBy" to VarType.TEXT, "activity" to VarType.TEXT, "awardBy" to VarType.DATE,
+        "daysToAward" to VarType.NUMBER, "awardTiming" to VarType.TEXT,
+    )
+
+    val order = vars(
+        "order",
+        "id" to VarType.ID, "number" to VarType.TEXT, "status" to VarType.TEXT, "kind" to VarType.TEXT, "packageNumber" to VarType.TEXT,
+        "packageName" to VarType.TEXT, "supplierName" to VarType.TEXT, "supplierPhone" to VarType.TEXT, "total" to VarType.MONEY,
+        "totalCents" to VarType.NUMBER, "delivered" to VarType.MONEY, "deliveredCents" to VarType.NUMBER, "invoiced" to VarType.MONEY,
+        "invoicedCents" to VarType.NUMBER, "expectedOn" to VarType.DATE, "isLate" to VarType.BOOLEAN, "daysLate" to VarType.NUMBER,
+        "deliveries" to VarType.NUMBER, "invoices" to VarType.NUMBER,
+    )
+
+    val document = vars(
+        "document",
+        "id" to VarType.ID, "kind" to VarType.TEXT, "title" to VarType.TEXT, "reference" to VarType.TEXT, "issuer" to VarType.TEXT,
+        "issuedOn" to VarType.DATE, "expiresOn" to VarType.DATE, "status" to VarType.TEXT, "daysLeft" to VarType.NUMBER,
+        "isExpired" to VarType.BOOLEAN, "supplierName" to VarType.TEXT, "supplierPhone" to VarType.TEXT, "supplierType" to VarType.TEXT,
     )
 
     val change = vars(
@@ -140,6 +181,11 @@ object AgentVariables {
             SubjectTypes.PROJECT -> project + client
             SubjectTypes.SITE_LOG -> diary + project + client
             SubjectTypes.SITE_ISSUE -> issue + project + client
+            SubjectTypes.PROJECT_TASK -> task + project + client
+            SubjectTypes.QUALITY_CHECK -> check + project + client
+            SubjectTypes.SUPPLIER_DOCUMENT -> document
+            SubjectTypes.PURCHASE_PACKAGE -> purchase + project + client
+            SubjectTypes.PURCHASE_ORDER -> order + project + client
             SubjectTypes.CHANGE_ORDER -> change + project + client
             SubjectTypes.MEASUREMENT -> measurement + project + client
             else -> emptyList()

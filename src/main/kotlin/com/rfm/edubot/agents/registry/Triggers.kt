@@ -26,6 +26,11 @@ object TriggerTypes {
         SubjectTypes.PROJECT to DashboardModules.PROJECTS,
         SubjectTypes.SITE_LOG to DashboardModules.SITE_DIARY,
         SubjectTypes.SITE_ISSUE to DashboardModules.SITE_ISSUES,
+        SubjectTypes.PROJECT_TASK to DashboardModules.PROJECTS,
+        SubjectTypes.QUALITY_CHECK to DashboardModules.PROJECTS,
+        SubjectTypes.SUPPLIER_DOCUMENT to DashboardModules.SUPPLIERS,
+        SubjectTypes.PURCHASE_PACKAGE to DashboardModules.PROJECTS,
+        SubjectTypes.PURCHASE_ORDER to DashboardModules.PROJECTS,
         SubjectTypes.CHANGE_ORDER to DashboardModules.CHANGE_ORDERS,
         SubjectTypes.MEASUREMENT to DashboardModules.MEASUREMENTS,
     )

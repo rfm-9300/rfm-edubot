@@ -20,6 +20,8 @@ internal object EmailCopy {
         "share.measurement.body" to "{company} sent you measurement {number} of {project} to check.\n\nOpen the link below to read it and approve it or tell us what is wrong:\n\n{url}\n\nIf you have any questions, just reply to this email.",
         "share.issues.subject" to "Your site issues · {company}",
         "share.issues.body" to "{company} shares with you the site issues assigned to you.\n\nOpen the link below to see them and tell us when you start or finish each one:\n\n{url}\n\nIf you have any questions, just reply to this email.",
+        "share.requests.subject" to "Price request · {company}",
+        "share.requests.body" to "{company} asks you for prices.\n\nOpen the link below to see what is needed, enter your prices and send them:\n\n{url}\n\nIf you have any questions, just reply to this email.",
         "share.project.subject" to "Follow {project} · {company}",
         "share.project.body" to "{company} gives you a page to follow the progress of {project}.\n\nOpen the link below, no account needed:\n\n{url}\n\nIf you have any questions, just reply to this email.",
     )
@@ -40,6 +42,8 @@ internal object EmailCopy {
         "share.measurement.body" to "{company} enviou-lhe a medição {number} de {project} para verificar.\n\nAbra o link abaixo para a ler e aprová-la ou dizer-nos o que está errado:\n\n{url}\n\nSe tiver alguma dúvida, basta responder a este email.",
         "share.issues.subject" to "As suas ocorrências em obra · {company}",
         "share.issues.body" to "{company} partilha consigo as ocorrências de obra que lhe foram atribuídas.\n\nAbra o link abaixo para as ver e dizer-nos quando começa ou termina cada uma:\n\n{url}\n\nSe tiver alguma dúvida, basta responder a este email.",
+        "share.requests.subject" to "Pedido de preço · {company}",
+        "share.requests.body" to "{company} pede-lhe preços.\n\nAbra o link abaixo para ver o que é necessário, indicar os seus preços e enviá-los:\n\n{url}\n\nSe tiver alguma dúvida, basta responder a este email.",
         "share.project.subject" to "Acompanhe {project} · {company}",
         "share.project.body" to "{company} dá-lhe uma página para acompanhar o progresso de {project}.\n\nAbra o link abaixo, sem precisar de conta:\n\n{url}\n\nSe tiver alguma dúvida, basta responder a este email.",
     )
@@ -60,6 +64,8 @@ internal object EmailCopy {
         "share.measurement.body" to "{company} te envía la medición {number} de {project} para que la revises.\n\nAbre el enlace de abajo para leerla y aprobarla o decirnos qué está mal:\n\n{url}\n\nSi tienes cualquier duda, responde a este email.",
         "share.issues.subject" to "Tus incidencias de obra · {company}",
         "share.issues.body" to "{company} comparte contigo las incidencias de obra que tienes asignadas.\n\nAbre el enlace de abajo para verlas y decirnos cuándo empiezas o terminas cada una:\n\n{url}\n\nSi tienes cualquier duda, responde a este email.",
+        "share.requests.subject" to "Solicitud de precio · {company}",
+        "share.requests.body" to "{company} te pide precios.\n\nAbre el enlace de abajo para ver lo que se necesita, indicar tus precios y enviarlos:\n\n{url}\n\nSi tienes cualquier duda, responde a este email.",
         "share.project.subject" to "Sigue {project} · {company}",
         "share.project.body" to "{company} te da una página para seguir el avance de {project}.\n\nAbre el enlace de abajo, sin necesidad de cuenta:\n\n{url}\n\nSi tienes cualquier duda, responde a este email.",
     )

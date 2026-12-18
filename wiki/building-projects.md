@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-21
+updated: 2026-12-18
 ---
 
 # Building: projects and their progress
@@ -12,7 +12,11 @@ client updates, My sites) is PR #89 (2026-10-21). The third parties' round (2026
 client's page a portal (what waits for their answer, the changes decided, the budget when the team
 shows it), lets the client approve or dispute measurements, gives suppliers a link to their issues,
 prints change orders, and keeps where every answer from a link came from; who did what is the
-[activity log](activity-log.md). The plan, with the market research behind it
+[activity log](activity-log.md). On 2026-12-17 a project gained a **plan of activities** with a critical path, a
+baseline and import from a spreadsheet or a project file ([below](#schedule-and-critical-path)), and the same day **tasks** (what each person owes
+it, escalated when late) and **meeting minutes** whose decisions become tasks ([below](#tasks-and-meetings)); on 2026-12-18 it gained
+**quality checks**, with non-conformities and hidden works that can't be signed off unless they are conform and photographed
+([building-quality](building-quality.md)). The plan, with the market research behind it
 (Procore, Buildertrend, Fieldwire, JobTread, CompanyCam, Raken, and the Portuguese and Spanish tools
 built around autos de medição and certificaciones), is [`docs/plan-building.md`](../docs/plan-building.md);
 the structure and diagrams are in [`docs/architecture.md` → Building](../docs/architecture.md#building).
@@ -35,23 +39,23 @@ the structure and diagrams are in [`docs/architecture.md` → Building](../docs/
 - Backend, as [dashboard-api.md](dashboard-api.md) lays out: `building/` holds the models,
   repositories, the progress and measurement math, the drafts and the services (`ProjectService`,
   `SitePhotoService`, `SiteDiaryService`, `SiteIssueService`, `ChangeOrderService`,
-  `MeasurementService`, `ProjectCostsService`, `ProjectReportService`, `BuildingDocuments` over
-  `BuildingPdf`), the events (`BuildingEvents`, `ProjectHealthWatch`), and imports nothing from Ktor's
+  `MeasurementService`, `ProjectCostsService`, `ProjectReportService`, `ScheduleService`, `TaskService`, `MeetingService`, `SupplierDocumentService`, `QualityService` (with `QualityRules`), `ProcurementService` (with `ProcurementRules`), `BuildingDocuments`
+  over `BuildingPdf`), the events (`BuildingEvents`, `ProjectHealthWatch`, `ScheduleWatch`, `TaskWatch`, `SupplierDocumentWatch`, `PurchaseOrderWatch`, `PurchaseDeadlineWatch`), and imports nothing from Ktor's
   server (`ArchitectureBoundariesTest`). `building/api/` has the requests, DTOs and views;
-  `dashboard/building/` the six features (`ProjectReportRoutes` is the sixth), the pages opened from
+  `dashboard/building/` the eleven features (`ProjectReportRoutes` is the sixth, `ScheduleRoutes` the seventh, `TaskRoutes` the eighth, `SupplierDocumentRoutes` the ninth, which is purchasing's: [building-purchasing](building-purchasing.md), `QualityRoutes` the tenth: [building-quality](building-quality.md), and `ProcurementRoutes` the eleventh: [building-procurement](building-procurement.md)), the pages opened from
   links (`ProjectShareRoutes`, `ChangeApprovalRoutes`, `MeasurementApprovalRoutes`, `SupplierIssueRoutes`)
   and My sites (`MySitesRoutes`); Home's card is `dashboard/overview/ProjectsOverview.kt`.
 - Frontend: `building.js` (what the pages share: labels and pills, the progress bar and the timeline,
-  the project picker, shrinking, uploading and viewing photos, the nav counts), `projects.js`,
-  `site-diary.js`, `site-issues.js`, `change-orders.js`, `measurements.js`, `my-sites.js`
+  the project picker, shrinking, uploading and viewing photos, the nav counts), `projects.js`, `schedule.js`
+  (the Activities tab), `tasks.js` (the Tasks and Meetings tabs), `supplier-documents.js` (a supplier's Documents tab, hosted by `payees.js`), `quality.js` (the Quality tab, `qc` names), `procurement.js` (the Purchasing tab, `prc` names), `forecast.js` (the forecast panel and form of the Costs tab, helpers start `fc`), `site-diary.js`, `site-issues.js`, `change-orders.js`, `measurements.js`, `my-sites.js`
   ([dashboard-frontend.md](dashboard-frontend.md)); the link pages are `share/index.html` + `share/share.js`
   (the project), `share/change.*`, `share/measurement.*` and `share/issues.*` (the supplier's, which loads
   `admin/common.js` for `shrinkPhoto`). The components are in
   [`design-system/components.md`](../design-system/components.md) → Building.
 - Collections, all in the data database with `tenantId`: `building.projects`, `building.site_logs`,
   `building.photos`, `building.issues`, `building.change_orders`, `building.measurements`,
-  `building.reports`, `building.supplier_links`. Numbers come from `crm.sequences`: projects `OB-001`, issues `OC-001`, change
-  orders `TM-001`; measurements are numbered per project.
+  `building.reports`, `building.supplier_links`, `building.schedules`, `building.tasks`, `building.meetings`, `building.supplier_documents`, `building.quality_templates`, `building.quality_checks`. Numbers come from `crm.sequences`:
+  projects `OB-001`, issues `OC-001`, change orders `TM-001`, tasks `TF-001`, meeting minutes `AT-001`, quality checks `FV-001`; measurements are numbered per project.
 
 ## Progress against the plan (`ProjectProgress`)
 
@@ -76,6 +80,111 @@ the structure and diagrams are in [`docs/architecture.md` → Building](../docs/
 - These thresholds are product choices, not industry standards: change them in one place and the
   pages, Home and the client's page follow.
 
+## Schedule and critical path
+
+The **Activities** tab of a project holds its plan: activities with a length in working days, the activities each
+one follows, a working calendar, a baseline to hold the plan to, progress by activity and by zone, and the
+critical path worked out from all of it. It sits beside **Schedule** (the phases): phases are the few big
+stages the client sees; activities are the plan the site manager runs, up to 2,000 per project. The two stay
+connected: an activity can feed a phase, and the phase's progress then follows its activities.
+
+- **Computed, never stored.** A plan stores what was typed (lengths, links, the calendar, constraints) and what
+  was done (progress, actual days, the baseline). Every date, float and critical flag is worked out on read by
+  `ScheduleEngine`, and every write answers with the recomputed plan, so the page never holds a stale date.
+- **Working days on an axis** (`WorkAxis`): dates map to integers that count only the days worked, so a weekend
+  or a holiday inside an activity costs nothing and every link is plain integer arithmetic. A length of 0 is a
+  **milestone**: it sits on the day the work before it ends, and a finish-to-start link into one doesn't add the
+  day it adds into other work.
+- **Links** are finish-to-start, start-to-start, finish-to-finish and start-to-finish with a lag (negative lets
+  work overlap), typed as text (`3`, `5SS+2`, `4FF-1`; the Portuguese and Spanish names of the types read too,
+  `PredecessorText`). Links that loop are refused with the activities of the loop (`cycle`, 409).
+- **Planned versus running.** While a project runs (active or on hold) work that hasn't started can't be placed
+  before today: the plan is a forecast. A project still being planned shows its plan as written.
+- **Work done is taken as it happened.** A started activity keeps its start; what is left of an in-progress one
+  starts no earlier than today and no earlier than what it follows allows (*retained logic*: reporting work
+  ahead of its predecessors doesn't pull the end forward, which a first version got wrong); a finished one keeps
+  the days it really took. The first report stamps the actual start with today; reaching 100% stamps the finish.
+- **Progress by zone** (floor by floor, block by block): the activity's progress is the average of its zones, and
+  the plan's progress weighs each activity by its days. Phases fed by activities are updated in the same write.
+- **Baseline.** Fixing it copies every activity's dates; it is compared with, never planned from, and the
+  variance is shown in working days per activity and for the end. An activity added afterwards has none.
+  Clearing or fixing a new one is a separate, confirmed action.
+- **Purchase deadline.** An activity with a supplier and a lead time shows the last day to award it: its latest
+  start less the lead days, so a delay shows whether there is still time to order. A purchasing package can supply the
+  activity ([building-procurement](building-procurement.md#linked-to-the-plan-purchasedeadlinewatch)): the Purchasing tab then
+  shows that day on the package and an hourly watch tells the admins when it is fewer than ten days away or has passed.
+- **Files.** Import reads a workbook (one activity per row, a header row, columns by name in Portuguese, Spanish
+  or English) or an MS Project XML (`.mpp` binaries aren't read: save as XML). *Replace* keeps, by code, what
+  the file can't carry: the phase, the people, the baseline, the progress when the file doesn't say, and the
+  zones and actual days when the file only repeats the progress they add up to. *Append* refuses a code that is
+  taken. A row's error is a language-neutral code (`row_invalid_duration` with the row as detail) that the
+  page words. Export writes the same two formats; the XML groups activities under their group's summary task,
+  so a round trip reorders the plan by group. The writer was built from the schema and tested only against its
+  own reader and hand-written files, not against the application itself.
+- **The watch** (`ScheduleWatch`, hourly on a lease, `building-schedule-watch`): for each active project with a
+  baseline, critical activities more than 2 working days behind it are announced once as
+  `project.critical_delayed` (with the largest delay and the codes). What it announced is kept on the plan
+  (`watchedLate`, written without a new version), so the same delay isn't repeated, and one that clears and returns
+  is announced again.
+- **Code.** `building/model/ScheduleModels.kt` (the plan, activity, link, calendar), `WorkAxis`, `ScheduleEngine`,
+  `ScheduleService` (`edit` retries on the plan's `version`, like projects), `ScheduleRepository`
+  (`building.schedules`, unique on tenant and project), `ScheduleDrafts`, `ScheduleExchange` over `office/`
+  (`Xlsx` and `XmlSupport`: a minimal OOXML and XML reader and writer, nothing from outside the JDK);
+  `building/api/ScheduleApi.kt`, `dashboard/building/ScheduleRoutes.kt` under
+  `/app/api/building/projects/{id}/schedule`; the page is `schedule.js`, whose names start with `plan`
+  because `activity.js` already owns `ACT` and `activity*`.
+- **Gotchas found building it.** A form sends a blank code for "automatic": treat blank as absent, not invalid.
+  A `type="date"` input fires `change` for every valid intermediate while typing (year 2, 20, 202, 2026), so a
+  list built from it must wait for a plausible year. A local `t = key => ...` helper in a script that drops
+  `params` shows `{n}` in a title and nobody notices until that path runs. An `Element` extension named
+  `localName` is shadowed by the member and silently never called (`elementName`).
+
+## Tasks and meetings
+
+The **Tasks** tab of a project holds what people owe it, and the **Meetings** tab the minutes of its meetings. A task has a
+title, notes, an owner (an employee), a due day, a priority (critical, high, normal) and a status (open, done), and is
+numbered per company (`TF-001`). Minutes have a date, a place, attendees, the points discussed, decisions and notes
+(`AT-001`). A decision becomes a task with one request, and the minutes keep which task it became.
+
+- **Late is two things.** A task is *overdue* from the day after its due day: a pill and a red edge in the list, and
+  `daysLate` in calendar days. The **watch** counts *working days*, so a weekend or a holiday inside the delay costs nothing.
+- **The watch** (`TaskWatch`, hourly on a lease, `building-task-watch`, first look six minutes after the app starts) looks
+  at the open tasks of planning and active projects, with each project's own working calendar (the plan's calendar, else
+  Monday to Friday; `WorkAxis`). From **one** working day late it appends `task.overdue`; from **two**
+  (`ESCALATE_AFTER_DAYS`) it appends `task.escalated` and notifies the company's admins (`task_escalated` in the bell,
+  which opens the project on its Tasks tab). A first look at a task already two days late announces both. The company's
+  admins stand in for the director: there is no director role to configure.
+- **Each step happens once.** `chased` on the task (0, 1, 2) records how far the watch went, and `markChased` is a
+  compare-and-set that also guards the status and the due day, so two instances or a concurrent edit can't repeat or
+  misplace an announcement. Completing, reopening and moving the due day reset it: a task that is late again is announced again.
+- **Decision to task** (`POST /building/meetings/{id}/decisions/{decisionId}/task`; owner, day, priority and title are
+  optional): the title is the decision's words, cut to 160 characters with "…" and then the whole text goes to the notes.
+  A decision whose task still exists answers 409 `decision_has_task` (with the task's number); deleting the task frees the
+  decision; deleting the minutes keeps their tasks but detaches them. The link is written with a guarded replace on the
+  minutes' `updatedAt`, and if the minutes changed meanwhile the task just created is deleted and the answer is 409 `conflict`.
+- **Editing minutes keeps tasks** as long as the client sends a decision's `id` back (the page does); rewording one keeps
+  its task, and a decision left out of an edit loses its link, not its task. Blank points and decisions are dropped.
+  Editing is a guarded replace too (409 `conflict`); an edit that changes nothing writes nothing and appends no event.
+- **Events.** `task.created`, `.completed`, `.overdue` and `.escalated` are the ones an agent can listen to (subject
+  `project_task`, with the `task` variables (number, title, notes, priority, status, due day, `isOverdue`, `daysLate`, owner
+  and the owner's phone, the minutes' number) beside the project's and the client's; a project's variables gained
+  `openTasks` and `openTasksOverdue`). `task.updated`, `.reopened` and `.deleted` and `meeting.recorded`, `.updated` and
+  `.deleted` are history only, and a meeting isn't an agent subject. They name the project and its client, the owner and the
+  minutes as related records, so each shows on their timelines.
+- **Limits per project:** 2,000 tasks, 1,000 meetings, 40 attendees, 60 points and 40 decisions per meeting; a title or
+  place is 160 characters, a point or decision 1,000, notes 4,000.
+- **Code.** `building/model/TaskModels.kt`, `TaskRepository.kt` (`building.tasks` and `building.meetings`, in one file),
+  `TaskService`, `MeetingService`, `TaskWatch`, `building/api/TaskApi.kt`, `dashboard/building/TaskRoutes.kt` (under
+  `/app/api/building/projects/{id}/tasks`, `.../meetings`, `/tasks/{id}` and `/meetings/{id}`); the page is `tasks.js`,
+  whose names start with `ptk` (tasks) and `mtg` (meetings). The lists of the project last looked at live in
+  `ptkData`, outside the record, because a form that saves closes the drawer and the trail draws the record again: every
+  write fetches both lists before it closes, so the record comes back with the change in it.
+- **Gotchas found building it.** The first watch announced a task on a Saturday: zero working days late fell through to the
+  lowest level (now `days < 1` is skipped). A destructive action inside a form is a plain `.btn--ghost`, the confirm dialog
+  carries the danger: `.btn--ghost.btn--danger` gives dark text on a transparent background in the dark theme (the
+  activity form had it too). `data-close` buttons (Cancel, ×) dismiss the whole trail; only a save returns to the record
+  behind it. Three KPI cells left a hole in the phone grid, so the last one now spans both columns.
+
 ## Site diary
 
 - One entry per project and company-local day (unique index), never for a day still to come. A
@@ -96,14 +205,17 @@ the structure and diagrams are in [`docs/architecture.md` → Building](../docs/
   `<PDF_STORAGE_PATH>/<slug>/building/<projectId>/`. **They are not in the Mongo backups**, and
   `restore-tenant.sh` restores a company's documents, not its files: backing up that volume is an
   open point ([ops-and-deploy.md](ops-and-deploy.md)). Deleting a project deletes its folder.
-- A photo of the site is shared by default; one of an issue stays inside the team. The team's pages
+- A photo of the site is shared by default; one of an issue stays inside the team, and so does one of a quality check or of
+  one of its points (`checkId`, `checkItemId`), which can't be deleted once its check is signed off
+  ([building-quality](building-quality.md#photos-as-evidence)). The team's pages
   show photos through `apiBlob` (the token travels in a header, not the URL).
 
 ## Issues and change orders
 
 - Issues keep a history of status changes, with an optional note each. `resolvedAt` and `closedAt`
   follow the status, and reopening clears them. One assignee: an employee or a supplier. Overdue means
-  open past its due date.
+  open past its due date. An issue can be **raised from a point of a quality check** (a non-conformity): it keeps `checkId`,
+  `checkItemId` and the check's number and title, and its drawer says "Raised from" and opens the check.
 - Change orders go draft → sent → approved or rejected; only a draft or a sent one can be edited. An
   approved addition's lines are measured like the contract's (line key `co:<changeId>:<index>`), an
   omission lowers the contract's value, and the days move the revised end. An approved change can go
@@ -178,6 +290,14 @@ handover, an extra still to sign.
   `supplier.link_changed`; `change_order.link_emailed`, `measurement.link_emailed`, `project.link_emailed` and
   `supplier.link_emailed` (a link sent by email, with `to`). Each names the project and its client as related records, so the client's timeline shows
   it and an agent's WhatsApp, task or notice has the client.
+- Tasks and minutes: `task.*` and `meeting.*` ([above](#tasks-and-meetings)); `task.overdue` and `task.escalated` come from `TaskWatch`.
+- Procurement: `purchase_package.*` and `purchase_order.*` are mostly history; an agent can listen to a package's award being proposed and to an order being
+  issued or delivered ([building-procurement](building-procurement.md#events-notifications-and-agents)).
+- Quality checks: `quality_check.created`, `.updated` and `.deleted` are history only; `.signed_off` and `.corrected` are the ones an agent can
+  listen to ([building-quality](building-quality.md#events-activity-and-agents)).
+- The plan's writes are history only (`project.schedule_changed`, with an `action`: activity added, changed or
+  deleted, progress, calendar, baseline cleared), plus `project.baseline_set` and `project.schedule_imported`.
+  `project.critical_delayed` is the one an agent can listen to: see [the watch](#schedule-and-critical-path).
 - Health is computed, not stored, so `ProjectHealthWatch` (hourly, on a lease, like the agents'
   scheduler) keeps each running project's last-seen health in `watchedHealth`, written without a new
   version so it can't overwrite an edit, and appends `project.at_risk` or `project.delayed` when it
@@ -228,7 +348,7 @@ handover, an extra still to sign.
   reopening an approved measurement drops it. The client downloads the auto's PDF from the page. Home's Projects
   card counts the measurements waiting.
 
-## The supplier's link to their issues
+## The supplier's link to their issues and price requests
 
 - One link per supplier (`building.supplier_links`, unique per company and supplier; `SupplierLinkService`
   makes, renews and stops it from the issue drawer, `/building/suppliers/{id}/link`). It shows the issues
@@ -243,6 +363,15 @@ handover, an extra still to sign.
 - Photos of the work go to the issue, inside the team (not shared), shrunk in the browser like the team's.
 - Renewing ends the old address at once; turning it off, archiving the supplier or the company not being active
   makes it answer 404.
+- The same page carries the **price requests** the company sent the supplier from a project's Purchasing tab: what is
+  asked (never the budget prices, the notes or the other suppliers' offers), a form to send a price or say they won't bid,
+  and the answer they gave once the package is decided. The routes are `POST /app/share/issues/{token}/requests/{id}/offer`
+  and `…/decline` (`ProcurementService.answerFromLink`, `declineFromLink`), `LinkProof` kept as for an issue's step. The
+  team makes the link and emails it from a request, under Purchasing's own modules (`POST /building/purchasing/requests/{id}/link`
+  and its `/link/email`), so a company without Site issues can still use it. It is one link per supplier whichever way it is
+  made. Details in [building-procurement](building-procurement.md#the-supplier-answers-from-their-own-link).
+- `share/requests.js` draws the requests (`window.ShareRequests`) and `share/issues.js` hands it the page's helpers, so a
+  supplier with only issues, only requests or both sees the matching heading and introduction.
 
 ## Sending the links by email
 
@@ -250,8 +379,9 @@ handover, an extra still to sign.
   It opens a small form inside the panel: the recipient (the client's address on record, editable; suppliers have no
   email on record, so it starts empty), the email as it will go, and where it goes out from.
 - `ShareEmailRoutes` (`dashboard/building`): `GET|POST /building/changes/{id}/link/email`,
-  `/measurements/{id}/link/email`, `/suppliers/{id}/link/email` and `/projects/{id}/share/email`, each gated by the
-  link's own module (change orders, measurements, site issues, projects), not by email. `GET` drafts (to, subject,
+  `/measurements/{id}/link/email`, `/suppliers/{id}/link/email`, `/purchasing/requests/{id}/link/email` (the same supplier
+  link, from a price request, with its own wording) and `/projects/{id}/share/email`, each gated by the link's own module
+  (change orders, measurements, site issues, purchasing, projects), not by email. `GET` drafts (to, subject,
   text, `from`, `canSend`, and the last send); `POST {to, origin, requestId}` sends. The record must have a live link
   (a sent change, a measurement waiting for its client, a supplier's link, the project's page on), else 409 `link_off`.
 - It sends through the same `EmailService` as quotes and invoices: the company's own address on the platform's mail
@@ -297,6 +427,30 @@ handover, an extra still to sign.
   the current contract less the budget, or less the costs once they pass it; without a budget, less the
   costs so far. **To date** is what was measured less the costs.
 - An employee's pay linked to the project and their clocked hours would count twice; the tab says so.
+- **The forecast (2026-12-18).** Beside the margins, the Costs tab says what the job is expected to cost in all:
+  **spent** (the costs above) + **committed** + **still to come**. `CostForecast` is pure (no database):
+  - *Committed* is what a supplier's orders come to above what that supplier **billed on this project**
+    (their non-cancelled payments linked to it): an order is committed until the bills catch up with it and
+    never on top of them, a supplier who billed more than was ordered (an extra) commits nothing, and a bill
+    from someone with no order is spent and commits nothing. So the same money is never counted twice.
+    What one order is expected to cost: cancelled, nothing; closed, what arrived (or what was invoiced, if
+    more); otherwise what was ordered (or invoiced, if more). The invoices recorded **on an order** are the
+    matching records of Purchasing, not payments: only a bill recorded in Payments moves money from committed
+    to spent, so an invoice nobody recorded as a bill stays committed (counted once) and nothing drops out.
+  - *Still to come* is what the team types (`Project.remainingCostCents`; **zero is an answer**, null takes the
+    suggestion) or the suggestion: the cost budget less what is spent and committed, never below zero, and zero
+    when there is no budget. Expected margin is the current contract less the expected cost; the deviation is
+    the expected cost above (positive) or below the budget.
+  - `GET /building/projects/{id}/costs` carries `forecast` (null for a company without Suppliers: Payments
+    brings Suppliers with it, so only a Projects-only company lacks it). `PUT /building/projects/{id}/costs/remaining`
+    `{remainingCostEur: number|null}` (needs Projects and Suppliers; `invalid_remaining` for a negative, non-finite
+    or absurd amount; 404 for another company's project) answers the costs as they now stand and appends
+    `project.updated`.
+  - Front-end: `forecast.js` draws the panel (the five figures, a pill for the budget, a table of orders against
+    bills per supplier) and the "Adjust what is still to come" form; percentages are cut, not rounded, like the
+    margins' (`share()` in `BuildingViews.kt`).
+  - Not done: a budget per chapter with a deviation per chapter (the budget is one number per project), the
+    alert for a final margin below a minimum, and counting an invoice recorded on an order as billed.
 - **Time tagged with the project counts in its parts (2026-11-13).** Since the time clock logs jobs
   ([employee-portal-and-time-clock.md](employee-portal-and-time-clock.md#hours-per-job-and-schedules-phase-2-built-2026-11-13)),
   a shift that names any project in its work log counts only its parts on this project, wherever it was
@@ -351,4 +505,7 @@ and My sites since 2026-11-10, [mobile](mobile.md)), and none of the third parti
 measurement, supplier links, the budget switch); costs by cost code and per-employee labour rates; the
 measurement PDF's look under the company's document template; sending a link by email from the drawer
 (WhatsApp and copying only); a supplier sending their own measurement or invoice. Phase 3: drawings with
-pins, checklists, offline capture, BC3 import.
+pins, offline capture, BC3 import (the checklists are the [quality checks](building-quality.md)). For the plan: a PDF export, alerts on late *activities* by owner and by
+criticality (tasks have theirs), a daily briefing of what each person does that day, and the activities shown on the
+client's page. Purchasing has its own pages, [building-purchasing](building-purchasing.md) (a supplier's documents) and [building-procurement](building-procurement.md) (packages, offers, awards, orders). For tasks and minutes: a PDF of the minutes, a periodic report built from them, sending the minutes to
+the attendees, telling a task's owner by WhatsApp or email, and recurring tasks.

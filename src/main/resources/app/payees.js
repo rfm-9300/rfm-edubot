@@ -16,6 +16,7 @@ function supplierColumns() {
     { id: 'address', label: t.thAddress, default: true, cell: s => `<td class="muted long">${escapeHTML(s.address || '')}</td>` },
     { id: 'contactPerson', label: t.formContact, cell: s => `<td class="muted">${escapeHTML(s.contactPerson || '')}</td>` },
     { id: 'phone', label: t.thPhone, default: true, cell: s => `<td class="mono muted nowrap">${escapeHTML(s.phone)}</td>` },
+    ...sdocColumn(),
     tagsColumn('suppliers'),
     { id: 'createdAt', label: t.thCreated, default: true, cell: s => `<td class="mono muted nowrap">${fmtDay(s.createdAt)}</td>` },
     { id: 'number', label: t.thNo, head: 'right', cell: s => `<td class="id right">${escapeHTML(s.number)}</td>` },
@@ -158,9 +159,10 @@ const PAYEE_KINDS = {
     edit: p => openEmployeeForm(p), pay: p => openPaymentForm(null, p.id),
   },
 };
-const payeeTrailEntry = (kind, p) => ({ key: `${kind}:${p.id}`, label: p.name, open: () => openPayeeDrawer(kind, p.id) });
+// A record opened from this one comes back to the tab it was on.
+const payeeTrailEntry = (kind, p, tab) => ({ key: `${kind}:${p.id}`, label: p.name, open: () => openPayeeDrawer(kind, p.id, { tab }) });
 
-async function openPayeeDrawer(kind, ref) {
+async function openPayeeDrawer(kind, ref, opts = {}) {
   const cfg = PAYEE_KINDS[kind];
   const id = typeof ref === 'string' ? ref : ref?.id;
   if (!cfg || !id) return;
@@ -174,17 +176,18 @@ async function openPayeeDrawer(kind, ref) {
   const work = kind === 'employee' && submissionsOn();
   const signIn = kind === 'employee' && employeePortalOn();
   const assigned = kind === 'employee' && hasModule('services');
-  const [payee, payments, submissions, access, time, services] = await Promise.all([
+  const [payee, payments, submissions, access, time, services, documents] = await Promise.all([
     api(`/app/api/crm/${cfg.path}/${q}`).catch(() => known),
     hasModule('payments') ? api(`/app/api/crm/payments?${cfg.filter}=${q}`).catch(() => []) : Promise.resolve([]),
     work ? api(`/app/api/crm/service-submissions?employeeId=${q}`).catch(() => []) : Promise.resolve([]),
     signIn ? api(`/app/api/crm/employees/${q}/access`).catch(() => null) : Promise.resolve(null),
     kind === 'employee' && window.TimesheetsUI ? window.TimesheetsUI.loadRecord(id) : Promise.resolve(null),
     assigned ? api(`/app/api/crm/services?employeeId=${q}`).catch(() => []) : Promise.resolve(null),
+    kind === 'supplier' ? sdocLoad(id) : Promise.resolve(undefined),
   ]);
   if (gen !== drawerGen) return;
   if (!payee) { closeDrawer({ dismissed: true }); return toast(STR.loadFailed); }
-  payeeRecord = { kind, payee, payments: payments || [], submissions: submissions || [], access, time, services, el: body };
+  payeeRecord = { kind, payee, payments: payments || [], submissions: submissions || [], access, time, services, documents, el: body, tab: opts.tab };
   $('#drawer-title').textContent = payee.name;
   renderDrawerEyebrow(eyebrow(payee));
   renderPayeeRecord();
@@ -259,8 +262,9 @@ function renderPayeeRecord() {
     ...unpaid.filter(x => !isPastDue(x, today) && x.dueDate.slice(0, 10) <= soon).map(x => ({
       tone: 'warn', title: STR.clientAttnDueSoon({ number: x.number }), detail: dueWhenText(x.dueDate, false), amount: x.totalEur, open: `payment:${x.id}`,
     })),
+    ...(kind === 'supplier' ? sdocAttention(r) : []),
   ];
-  const inUse = r.payments.length > 0 || subs.length > 0 || (r.services || []).length > 0;
+  const inUse = r.payments.length > 0 || subs.length > 0 || (r.services || []).length > 0 || sdocCount(r) > 0;
   // An employee's Services and Payments tabs can show one month (payments by their due date).
   const month = kind === 'employee' ? (r.month || '') : '';
   const monthName = month ? capFirst(periodLabel(month, 'month')) : '';
@@ -284,7 +288,7 @@ function renderPayeeRecord() {
   body.innerHTML = kind === 'employee'
     ? employeeRecordHtml(r, { since, cells, attention, inUse, payments, pendingSubs, work, assigned, today, month: { key: month, name: monthName, bar: monthBar } })
     : supplierRecordHtml(r, { since, cells, attention, payments });
-  const here = () => payeeTrailEntry(kind, p);
+  const here = () => payeeTrailEntry(kind, p, r.tab);
   $('[data-record-edit]', body)?.addEventListener('click', () => openFrom(here(), () => cfg.edit(p)));
   $$('[data-record-tab]', body).forEach(b => b.addEventListener('click', () => {
     r.tab = b.dataset.recordTab;
@@ -305,14 +309,22 @@ function renderPayeeRecord() {
   $('[data-employee-reactivate]', body)?.addEventListener('click', () => setEmployeeActive(p, true, setArchivedAt));
   $$('[data-record-open]', body).forEach(el => el.addEventListener('click', () => {
     const [type, id] = el.dataset.recordOpen.split(':');
-    openFrom(here(), () => (type === 'submission' ? openSubmissionDetail(id) : type === 'service' ? openServiceDetail(id) : openPaymentDetail(id)));
+    openFrom(here(), () => {
+      if (type === 'document') {
+        const doc = r.documents?.documents.find(d => d.id === id);
+        return doc ? openSupplierDocumentForm(p, doc) : undefined;
+      }
+      return type === 'submission' ? openSubmissionDetail(id) : type === 'service' ? openServiceDetail(id) : openPaymentDetail(id);
+    });
   }));
   $$('[data-record-act]', body).forEach(b => b.addEventListener('click', () => openFrom(here(), () => {
     const act = b.dataset.recordAct;
     if (act === 'services') return cfg.edit(p);
     if (act === 'employee-service') return openServiceForm(null, undefined, p.id);
+    if (act === 'document') return openSupplierDocumentForm(p);
     return cfg.pay(p);
   })));
+  if (kind === 'supplier' && r.tab === 'documents') wireSupplierDocuments(body, r, here);
   $('[data-employee-access]', body)?.addEventListener('click', () => openFrom(here(), () => openEmployeeAccessForm(p, r.access)));
   $('[data-employee-report]', body)?.addEventListener('click', () => openFrom(here(), () => openEmployeeReportForm(p)));
   $$('[data-record-month-mode]', body).forEach(b => b.addEventListener('click', () => {
@@ -387,6 +399,7 @@ function supplierRecordHtml(r, { since, cells, attention, payments }) {
   const p = r.payee;
   const t = CRM.suppliers;
   const tabs = [['profile', CRM.employees.recordProfile, 0], ['services', t.servicesLabel, (p.services || []).length]];
+  if (sdocOn()) tabs.push(['documents', sdocT('tab'), sdocCount(r)]);
   if (hasModule('payments')) tabs.push(['payments', labels.payments, r.payments.length]);
   if (!tabs.some(([id]) => id === r.tab)) r.tab = 'profile';
   const profile = `<div class="record__stack">
@@ -403,6 +416,7 @@ function supplierRecordHtml(r, { since, cells, attention, payments }) {
   </div>`;
   const pane = {
     services: () => supplierServicesPanel(p) || recordEmpty(t.servicesEmpty, null, ''),
+    documents: () => supplierDocumentsPane(r),
     payments: () => payments,
   }[r.tab]?.() ?? profile;
   return `
@@ -414,7 +428,7 @@ function supplierRecordHtml(r, { since, cells, attention, payments }) {
     ${p.archivedAt ? `<p class="hint hint--warn">${escapeHTML(STR.recordArchivedOn({ date: fmtDay(p.archivedAt) }))}</p>` : ''}
     ${recordTabsHtml(tabs, r.tab)}
     <div class="record__pane" role="tabpanel">${pane}</div>
-    ${hasModule('payments') && !p.archivedAt ? recordFootHtml([['payment', CRM.employees.addPayment]]) : ''}`;
+    ${p.archivedAt ? '' : recordFootHtml([...(hasModule('payments') ? [['payment', CRM.employees.addPayment]] : []), ...(sdocOn() ? [['document', sdocT('add')]] : [])])}`;
 }
 
 // An employee's services: to do is open work dated today or later (soonest first), done is the rest

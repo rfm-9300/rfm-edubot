@@ -61,6 +61,24 @@ object NotificationKinds {
     const val MEASUREMENT_DECIDED = "measurement_decided"
     /** A supplier started or fixed an issue from their link (`to`); its subject is the issue. */
     const val SITE_ISSUE_SUPPLIER = "site_issue_supplier"
+    /** A project task is two working days past its day and the direction is told; its subject is the task. */
+    const val TASK_ESCALATED = "task_escalated"
+    /** A supplier's document ends in `days` days (`window` is the line crossed: 60, 30 or 15); its subject is the document. */
+    const val SUPPLIER_DOCUMENT_EXPIRING = "supplier_document_expiring"
+    /** A supplier's document ended `days` days ago; its subject is the document. */
+    const val SUPPLIER_DOCUMENT_EXPIRED = "supplier_document_expired"
+    /** An award above the company's approval limit waits for an admin; its subject is the package. */
+    const val PROCUREMENT_APPROVAL_NEEDED = "procurement_approval_needed"
+    /** A supplier sent an offer from their link (`totalCents`, `complete`); its subject is the package. */
+    const val PROCUREMENT_OFFER_RECEIVED = "procurement_offer_received"
+    /** A supplier said from their link that they will not bid; its subject is the package. */
+    const val PROCUREMENT_OFFER_DECLINED = "procurement_offer_declined"
+    /** An open order is still not delivered `days` days after the day it was expected; its subject is the order. */
+    const val PROCUREMENT_ORDER_LATE = "procurement_order_late"
+    /** A package that supplies a plan activity is `days` days from the day its award is due, with no award approved; its subject is the package. */
+    const val PROCUREMENT_DEADLINE_NEAR = "procurement_deadline_near"
+    /** The day a package's award was due has passed (`days` ago), or the work began without one; its subject is the package. */
+    const val PROCUREMENT_DEADLINE_PASSED = "procurement_deadline_passed"
 }
 
 class NotificationRepository(mongo: MongoModule, private val clock: () -> Instant = SystemClock::now) {

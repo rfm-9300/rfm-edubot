@@ -6,6 +6,7 @@ import com.rfm.edubot.conversation.MessageRepository
 import com.rfm.edubot.conversation.UserRepository
 import com.rfm.edubot.conversation.model.MessageContent
 import com.rfm.edubot.conversation.model.UserRole
+import com.rfm.edubot.building.SupplierDocumentRepository
 import com.rfm.edubot.crm.ClientRepository
 import com.rfm.edubot.crm.ClientServiceRepository
 import com.rfm.edubot.crm.EmployeeRepository
@@ -266,11 +267,29 @@ class AgentContextBuilder(private val mongo: MongoModule, private val clock: () 
                 }
                 Loaded(withClient("email", variables, tenant, client, today, formatter), email.subject.ifBlank { email.from }, client?.id, client?.automationPaused ?: false)
             }
-            SubjectTypes.PROJECT, SubjectTypes.SITE_LOG, SubjectTypes.SITE_ISSUE, SubjectTypes.CHANGE_ORDER, SubjectTypes.MEASUREMENT ->
+            SubjectTypes.PROJECT, SubjectTypes.SITE_LOG, SubjectTypes.SITE_ISSUE, SubjectTypes.PROJECT_TASK, SubjectTypes.QUALITY_CHECK, SubjectTypes.CHANGE_ORDER, SubjectTypes.MEASUREMENT,
+            SubjectTypes.PURCHASE_PACKAGE, SubjectTypes.PURCHASE_ORDER ->
                 id?.let { buildingSubjects.load(tenant, subject.type, it, today, formatter) }?.let { found ->
                     val client = found.client?.let { "client" to clientVariables(tenant, it, today, formatter, withActivity = false) }
                     Loaded(found.variables + listOfNotNull(client), found.label, found.client?.id, found.client?.automationPaused ?: false)
                 }
+            SubjectTypes.SUPPLIER_DOCUMENT -> id?.let { SupplierDocumentRepository(mongo, tenant.id).findById(it) }?.let { document ->
+                val supplier = SupplierRepository(mongo, tenant.id).findById(document.supplierId)
+                val left = document.daysLeft(today)
+                val variables = buildJsonObject {
+                    put("id", document.id.toHexString())
+                    put("kind", document.kind.name)
+                    put("title", document.title)
+                    document.reference?.let { put("reference", it) }
+                    document.issuer?.let { put("issuer", it) }
+                    document.issuedOn?.let { put("issuedOn", it.toString()) }
+                    document.expiresOn?.let { put("expiresOn", it.toString()) }
+                    put("status", document.state(today).name)
+                    left?.let { put("daysLeft", it); put("isExpired", it < 0) }
+                    supplier?.let { put("supplierName", it.name); put("supplierPhone", it.phone); it.type?.let { type -> put("supplierType", type) } }
+                }
+                Loaded(mapOf("document" to variables), listOfNotNull(document.title, supplier?.name).joinToString(" · "), null, false)
+            }
             else -> null
         } ?: Loaded(emptyMap(), null, null, false, exists = false)
     }

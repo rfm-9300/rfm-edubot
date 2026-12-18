@@ -88,14 +88,14 @@ internal object ActivityAreas {
         DashboardModules.INVOICES to listOf(SubjectTypes.INVOICE),
         DashboardModules.SERVICES to listOf(SubjectTypes.SERVICE),
         DashboardModules.PAYMENTS to listOf(SubjectTypes.PAYMENT),
-        DashboardModules.SUPPLIERS to listOf(SubjectTypes.SUPPLIER),
+        DashboardModules.SUPPLIERS to listOf(SubjectTypes.SUPPLIER, SubjectTypes.SUPPLIER_DOCUMENT),
         DashboardModules.EMPLOYEES to listOf(SubjectTypes.EMPLOYEE),
         DashboardModules.CATALOG to listOf(SubjectTypes.CATALOG_ITEM),
         DashboardModules.BOOKINGS to listOf(SubjectTypes.BOOKING),
         DashboardModules.CONVERSATIONS to listOf(SubjectTypes.CONTACT, SubjectTypes.CONVERSATION),
         DashboardModules.EMAIL to listOf(SubjectTypes.EMAIL),
         DashboardModules.INSTAGRAM to listOf(SubjectTypes.INSTAGRAM_COMMENT),
-        DashboardModules.PROJECTS to listOf(SubjectTypes.PROJECT, SubjectTypes.SITE_PHOTO, SubjectTypes.REPORT),
+        DashboardModules.PROJECTS to listOf(SubjectTypes.PROJECT, SubjectTypes.SITE_PHOTO, SubjectTypes.REPORT, SubjectTypes.PROJECT_TASK, SubjectTypes.MEETING, SubjectTypes.QUALITY_CHECK, SubjectTypes.PURCHASE_PACKAGE, SubjectTypes.PURCHASE_ORDER),
         DashboardModules.SITE_DIARY to listOf(SubjectTypes.SITE_LOG),
         DashboardModules.SITE_ISSUES to listOf(SubjectTypes.SITE_ISSUE),
         DashboardModules.CHANGE_ORDERS to listOf(SubjectTypes.CHANGE_ORDER),
@@ -142,7 +142,7 @@ internal data class ActivityPersonDto(val id: String, val email: String, val rol
 /** The payload keys an activity row may show; anything else on an event (phones, emails, ids) stays out. */
 private val FACTS = setOf(
     "to", "from", "via", "decidedBy", "status", "action", "phase", "toPct", "totalCents", "netCents", "amountCents", "invoiceNumber", "field",
-    "index", "installments", "code", "kind", "day", "periodEnd", "phases",
+    "index", "installments", "code", "kind", "day", "periodEnd", "phases", "awardCents", "offerCents", "suppliers", "orders", "state",
 )
 
 internal fun DomainEvent.activityDto(): ActivityItemDto {
@@ -153,6 +153,8 @@ internal fun DomainEvent.activityDto(): ActivityItemDto {
         SubjectTypes.SITE_PHOTO -> text("caption") ?: text("day")
         SubjectTypes.REPORT -> listOfNotNull(text("from"), text("to")).joinToString(" – ").ifEmpty { null }
         SubjectTypes.BOOKING -> listOfNotNull(text("serviceName"), text("contactName")).joinToString(" · ").ifEmpty { null }
+        SubjectTypes.SUPPLIER_DOCUMENT -> listOfNotNull(text("title"), text("supplierName")).joinToString(" · ").ifEmpty { null }
+        SubjectTypes.PURCHASE_ORDER -> listOfNotNull(text("number"), text("supplierName")).joinToString(" · ").ifEmpty { null }
         else -> listOfNotNull(text("number"), text("title") ?: text("name") ?: text("serviceName") ?: text("displayName"))
             .distinct().joinToString(" · ").ifEmpty { null }
     }

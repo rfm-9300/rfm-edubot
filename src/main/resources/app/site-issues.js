@@ -55,11 +55,11 @@ function renderSiteIssues(root) {
   });
 }
 
-// Who fixes it: an employee of the company or a supplier (a subcontractor).
-function assigneeOptions(employees, suppliers, issue) {
+// Who fixes it: an employee of the company or a supplier (a subcontractor). [none] is the first option's words, for "nobody".
+function assigneeOptions(employees, suppliers, issue, none = BLD.issueNobody) {
   const selected = issue?.employeeId ? `e:${issue.employeeId}` : issue?.supplierId ? `s:${issue.supplierId}` : '';
   const option = (prefix, x) => `<option value="${prefix}:${escapeHTML(x.id)}"${`${prefix}:${x.id}` === selected ? ' selected' : ''}>${escapeHTML(x.name)}</option>`;
-  return `<option value="">${escapeHTML(BLD.issueNobody)}</option>
+  return `<option value="">${escapeHTML(none)}</option>
     ${employees.length ? `<optgroup label="${escapeHTML(labels.employees)}">${employees.map(e => option('e', e)).join('')}</optgroup>` : ''}
     ${suppliers.length ? `<optgroup label="${escapeHTML(labels.suppliers)}">${suppliers.map(s => option('s', s)).join('')}</optgroup>` : ''}`;
 }
@@ -184,6 +184,13 @@ function issueStepDetail(h) {
   return parts.filter(Boolean).join(' · ');
 }
 
+// Where an issue was raised from, when it came from a quality check: a link back to the check, unless the trail already goes there.
+function issueCheckLink(issue) {
+  const text = [issue.checkNumber, issue.checkTitle].filter(Boolean).join(' · ');
+  if (linksBackTo(`quality_check:${issue.checkId}`)) return escapeHTML(text);
+  return `<button class="record-fields__link" type="button" data-issue-check aria-label="${escapeHTML(STR.detailOpenRecordAria({ name: text }))}">${escapeHTML(text)}</button>`;
+}
+
 async function openIssueDetail(id) {
   let issue;
   try { issue = await api(`/app/api/building/issues/${encodeURIComponent(id)}`); } catch { return toast(STR.loadFailed); }
@@ -205,6 +212,7 @@ async function openIssueDetail(id) {
         [BLD.thKind, escapeHTML(issueKindLabel(issue.kind))],
         issue.location ? [BLD.issueLocation, escapeHTML(issue.location)] : null,
         issue.phaseName ? [BLD.thPhase, escapeHTML(issue.phaseName)] : null,
+        issue.checkId ? [qcT('raisedFrom'), issueCheckLink(issue)] : null,
         [BLD.thAssignee, escapeHTML(issue.assigneeName || BLD.issueNobody)],
         issue.dueDate ? [BLD.thDue, escapeHTML(`${fmtDay(issue.dueDate)}${issue.status === 'OPEN' || issue.status === 'IN_PROGRESS' ? ` · ${relDay(issue.dueDate)}` : ''}`)] : null,
         [STR.detailCreated, escapeHTML(`${fmtDay(issue.createdAt)} · ${issue.createdBy}`)],
@@ -239,6 +247,7 @@ async function openIssueDetail(id) {
       await ensureBuildingProjects().catch(() => {});
       openFrom(here, () => openProjectDrawer(issue.projectId, 'issues'));
     });
+    $('[data-issue-check]', body)?.addEventListener('click', () => openFrom(here, () => openCheckById(issue.checkId)));
     $('[data-issue-edit]', body).addEventListener('click', () => openFrom(here, () => openIssueForm(issue)));
     $('[data-issue-add-photos]', body).addEventListener('click', () => addPhotosTo(issue.projectId, { issueId: issue.id, shared: 'false' }, reload));
     $$('[data-issue-status]', body).forEach(b => b.addEventListener('click', async () => {

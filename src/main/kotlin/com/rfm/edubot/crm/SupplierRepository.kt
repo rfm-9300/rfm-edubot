@@ -52,10 +52,10 @@ class SupplierRepository(private val mongoModule: MongoModule, private val tenan
         return collection.find(filter).sort(Document("name", 1)).limit(100).toList().map { it.toSupplier() }
     }
 
-    /** Only a supplier with no payments can be deleted; the others get archived. */
+    /** Only a supplier with no payments, documents (their insurances, licences…), price requests and orders can be deleted; the others get archived. */
     suspend fun delete(id: ObjectId): DirectoryDelete {
         val supplier = findById(id)
-        val result = collection.deleteUnreferenced(mongoModule, tenantId, id, "supplierId", listOf("crm.payments"))
+        val result = collection.deleteUnreferenced(mongoModule, tenantId, id, "supplierId", listOf("crm.payments", "building.supplier_documents", "building.price_requests", "building.purchase_orders"))
         if (result == DirectoryDelete.DELETED && supplier != null) record(DomainEventTypes.SUPPLIER_DELETED, supplier)
         return result
     }

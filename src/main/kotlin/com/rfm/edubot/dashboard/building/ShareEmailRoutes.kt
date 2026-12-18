@@ -160,6 +160,25 @@ internal fun Route.shareEmailRoutes(email: EmailService, mongo: MongoModule) {
                     )
                 }
             }
+            // The same link as the issues one, from a price request: Purchasing needs no module but its own.
+            requireModules(DashboardModules.PROJECTS, DashboardModules.SUPPLIERS) {
+                emailOf("/purchasing/requests/{id}/link/email") { _, records ->
+                    val request = records.priceRequests.findById(idParam("id")) ?: return@emailOf notFound()
+                    val supplier = records.suppliers.findById(request.supplierId)?.takeIf { it.archivedAt == null } ?: return@emailOf notFound()
+                    val link = records.supplierLinks.forSupplier(supplier.id) ?: return@emailOf linkOff()
+                    ShareTarget(
+                        subject = SubjectRef.of(SubjectTypes.SUPPLIER, supplier.id),
+                        path = "/app/share/issues/${link.token}",
+                        kind = "requests",
+                        // Suppliers have no email on record: the team types it.
+                        to = null,
+                        clientId = null,
+                        greeting = (supplier.contactPerson ?: supplier.name).firstName(),
+                        params = emptyMap(),
+                        record = { records.events.supplierLinkEmailed(supplier.id, supplier.name, it) },
+                    )
+                }
+            }
             requireModules(DashboardModules.PROJECTS) {
                 emailOf("/projects/{id}/share/email") { _, records ->
                     val project = records.projects.findById(idParam("id")) ?: return@emailOf notFound()

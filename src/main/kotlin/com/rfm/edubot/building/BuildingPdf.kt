@@ -4,9 +4,12 @@ import com.rfm.edubot.building.model.ChangeOrder
 import com.rfm.edubot.building.model.ChangeOrderStatus
 import com.rfm.edubot.building.model.Measurement
 import com.rfm.edubot.building.model.Project
+import com.rfm.edubot.building.model.PurchaseOrder
+import com.rfm.edubot.building.model.PurchasePackage
 import com.rfm.edubot.building.model.SiteLogEntry
 import com.rfm.edubot.crm.PdfGenerator
 import com.rfm.edubot.crm.model.Client
+import com.rfm.edubot.crm.model.Supplier
 import com.rfm.edubot.tenant.model.DocumentLayouts
 import com.rfm.edubot.tenant.model.DocumentTemplate
 import kotlinx.datetime.LocalDate
@@ -33,6 +36,9 @@ class MeasurementSheet(val measurement: Measurement, val project: Project, val c
  * planned end ([budget]), the company's day it was sent, and when it was decided in the company's time.
  */
 class ChangeSheet(val change: ChangeOrder, val project: Project, val client: Client?, val budget: ChangeBudget, val sentOn: LocalDate?, val decidedOn: String?)
+
+/** What a purchase order's PDF prints: the order, its package, project and supplier, and the company's day it was issued. */
+class OrderSheet(val order: PurchaseOrder, val pack: PurchasePackage, val project: Project, val supplier: Supplier?, val issuedOn: LocalDate)
 
 /** One diary day, with some of its photos (thumbnail JPEGs) and how many more it has. */
 class DiaryDay(val entry: SiteLogEntry, val photos: List<DiaryPhoto>, val morePhotos: Int)
@@ -104,6 +110,38 @@ class BuildingPdf(private val template: DocumentTemplate, private val locale: St
             changeTotals(w, c)
             changeEffect(w, sheet)
             changeDecision(w, sheet)
+        }
+    }
+
+    fun purchaseOrder(sheet: OrderSheet): ByteArray {
+        val o = sheet.order
+        val title = t("pdf.orderTitle", "n" to o.number)
+        return write("$title · ${sheet.project.number}") { w ->
+            header(
+                w, title, t("pdf.orderStatus.${o.status.name}"),
+                listOfNotNull(
+                    t("pdf.project") to "${sheet.project.number} · ${sheet.project.name}",
+                    sheet.project.address?.takeIf { it.isNotBlank() }?.let { t("pdf.site") to it },
+                    t("pdf.supplier") to sheet.supplier?.name.orEmpty(),
+                    sheet.supplier?.let { s -> listOfNotNull(s.contactPerson, s.phone).filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() } }
+                        ?.let { t("pdf.contact") to it },
+                    sheet.supplier?.address?.takeIf { it.isNotBlank() }?.let { t("pdf.supplierAddress") to it },
+                    t("pdf.package") to "${sheet.pack.number} · ${sheet.pack.name}",
+                    t("pdf.kind") to t("pdf.packageKind.${o.kind.name}"),
+                    t("pdf.issued") to BuildingCopy.date(sheet.issuedOn),
+                    o.expectedOn?.let { t("pdf.expectedOn") to BuildingCopy.date(it) },
+                    sheet.pack.needBy?.let { t("pdf.needBy") to BuildingCopy.date(it) },
+                ),
+            )
+            priceLines(w, o.lines.map { PriceRow(it.description, it.quantity, it.unit, it.unitPriceCents, it.totalCents) })
+            w.room(30f)
+            val x = RIGHT - 250f
+            w.fill(accent, x - 8f, w.y - 22f, 258f, 22f)
+            w.text(t("pdf.orderTotal"), x, w.y - 15f, 9.5f, w.bold, onAccent)
+            w.textRight(BuildingCopy.money(locale, o.totalCents), RIGHT - 4f, w.y - 15f, 10f, w.bold, onAccent)
+            w.y -= 40f
+            o.notes?.takeIf { it.isNotBlank() }?.let { paragraphBlock(w, t("pdf.notes"), it) }
+            signatures(w, t("pdf.orderCompany"), t("pdf.orderSupplier"))
         }
     }
 
@@ -202,10 +240,10 @@ class BuildingPdf(private val template: DocumentTemplate, private val locale: St
         w.y -= 40f
     }
 
-    private fun signatures(w: Writer) {
+    private fun signatures(w: Writer, left: String = t("pdf.contractor"), right: String = t("pdf.owner")) {
         w.room(96f)
         val boxW = (WIDTH - 24f) / 2
-        listOf(t("pdf.contractor"), t("pdf.owner")).forEachIndexed { i, label ->
+        listOf(left, right).forEachIndexed { i, label ->
             val x = LEFT + i * (boxW + 24f)
             w.text(label, x, w.y - 10f, 8.5f, w.bold, SOFT)
             w.line(INK, x, w.y - 58f, x + boxW, w.y - 58f, 0.6f)
@@ -216,7 +254,13 @@ class BuildingPdf(private val template: DocumentTemplate, private val locale: St
 
     // ── The change order ──────────────────────────────────────────────────────────────────────────
 
-    private fun changeLines(w: Writer, c: ChangeOrder) {
+    /** One priced line of a change order or a purchase order. */
+    private class PriceRow(val description: String, val quantity: Double, val unit: String, val unitPriceCents: Long, val totalCents: Long)
+
+    private fun changeLines(w: Writer, c: ChangeOrder) =
+        priceLines(w, c.items.map { PriceRow(it.description, it.quantity, it.unit, it.unitPriceCents, it.totalCents) })
+
+    private fun priceLines(w: Writer, rows: List<PriceRow>) {
         val columns = listOf(
             Column(t("pdf.thLine"), 255f, false), Column(t("pdf.thQty"), 55f, true), Column(t("pdf.thUnit"), 40f, false),
             Column(t("pdf.thUnitPrice"), 80f, true), Column(t("pdf.thTotal"), 85f, true),
@@ -232,7 +276,7 @@ class BuildingPdf(private val template: DocumentTemplate, private val locale: St
         }
         w.room(44f)
         head()
-        c.items.forEach { item ->
+        rows.forEach { item ->
             val description = w.wrap(item.description, w.regular, 8.5f, columns[0].width - CELL_PAD * 2)
             val rowH = description.size * 11f + 8f
             if (w.y - rowH < BOTTOM) {
