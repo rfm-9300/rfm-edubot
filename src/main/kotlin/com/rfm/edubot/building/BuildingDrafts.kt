@@ -107,6 +107,47 @@ data class ChangeOrderDraft(
     val daysImpact: Int? = null,
 )
 
+data class TaskDraft(
+    val title: String? = null,
+    val notes: String? = null,
+    val priority: String? = null,
+    val status: String? = null,
+    /** An employee's id; blank leaves nobody in charge. */
+    val ownerId: String? = null,
+    val dueDate: String? = null,
+)
+
+/** Someone at a meeting: a [name], and the [employeeId] when they are one (then the name may be left out). */
+data class AttendeeDraft(val name: String? = null, val employeeId: String? = null)
+
+/** A decision of a meeting: [id] is the one the page was given, so editing the text keeps its task. */
+data class DecisionDraft(val id: String? = null, val text: String? = null)
+
+data class MeetingDraft(
+    val title: String? = null,
+    /** `yyyy-MM-dd`; a new meeting without one is today's. */
+    val date: String? = null,
+    val location: String? = null,
+    val attendees: List<AttendeeDraft>? = null,
+    val points: List<String>? = null,
+    val decisions: List<DecisionDraft>? = null,
+    val notes: String? = null,
+)
+
+/** What staff type for a paper a supplier gave the company. The file travels beside it; see [SupplierDocumentService.Upload]. */
+data class SupplierDocumentDraft(
+    val kind: String? = null,
+    val title: String? = null,
+    /** The policy or certificate number. */
+    val reference: String? = null,
+    /** Who issued it: the insurer, the authority. */
+    val issuer: String? = null,
+    val issuedOn: String? = null,
+    /** `yyyy-MM-dd`; blank says it doesn't expire. */
+    val expiresOn: String? = null,
+    val notes: String? = null,
+)
+
 internal sealed interface Parsed<out T> {
     data class Good<T>(val value: T) : Parsed<T>
     data class Bad(val error: String, val detail: String? = null) : Parsed<Nothing>
@@ -138,6 +179,28 @@ internal object BuildingLimits {
     const val DAYS_IMPACT = 730
     const val LABOR_RATE_EUR = 10_000.0
     const val SITES = 20
+    const val ACTIVITIES = 2_000
+    const val ACTIVITY_NAME = 200
+    const val ACTIVITY_CODE = 40
+    const val ACTIVITY_GROUP = 120
+    const val ACTIVITY_LINKS = 20
+    const val ACTIVITY_DAYS = 3_650
+    const val ZONES = 30
+    const val ZONE_NAME = 60
+    const val HOLIDAYS = 1_000
+    const val TASKS = 2_000
+    const val MEETINGS = 1_000
+    const val ATTENDEES = 40
+    const val MEETING_POINTS = 60
+    const val MEETING_DECISIONS = 40
+    const val DOCUMENT_REFERENCE = 80
+    const val QUALITY_TEMPLATES = 200
+    const val TEMPLATE_ITEMS = 100
+    const val CHECKS = 2_000
+    const val CHECK_ITEMS = 100
+    const val CHECK_ITEM_TEXT = 300
+    const val CORRECTIONS = 100
+    const val CORRECTION_REASON = 500
 }
 
 internal inline fun <reified E : Enum<E>> enumOf(value: String?): E? =

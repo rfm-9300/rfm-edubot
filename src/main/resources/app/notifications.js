@@ -8,6 +8,10 @@ const NOTIFICATION_TONES = {
   change_order_decided: n => (n.params?.decision === 'REJECTED' ? 'warn' : 'ok'),
   measurement_decided: n => (n.params?.decision === 'DISPUTED' ? 'warn' : 'ok'),
   site_issue_supplier: n => (n.params?.to === 'RESOLVED' ? 'ok' : 'info'),
+  task_escalated: 'bad',
+  supplier_document_expiring: 'warn', supplier_document_expired: 'bad',
+  procurement_approval_needed: 'warn', procurement_offer_received: 'ok', procurement_offer_declined: 'warn', procurement_order_late: 'bad',
+  procurement_deadline_near: 'warn', procurement_deadline_passed: 'bad',
 };
 const notificationTone = n => {
   const tone = NOTIFICATION_TONES[n.kind];
@@ -90,6 +94,15 @@ function notificationText(n) {
     case 'change_order_decided': return { title: kind(p.decision === 'REJECTED' ? 'change_order_rejected' : 'change_order_approved'), detail: line(p.title, p.project) };
     case 'measurement_decided': return { title: kind(p.decision === 'DISPUTED' ? 'measurement_disputed' : 'measurement_approved'), detail: p.project || '' };
     case 'site_issue_supplier': return { title: kind(p.to === 'RESOLVED' ? 'site_issue_fixed' : 'site_issue_started'), detail: line(p.title, p.project) };
+    case 'task_escalated': return { title: kind('task_escalated'), detail: line(p.title, p.project, p.owner) };
+    case 'supplier_document_expiring':
+    case 'supplier_document_expired': return { title: kind(n.kind), detail: line(p.title, p.supplier) };
+    case 'procurement_approval_needed': return { title: kind('procurement_approval_needed'), detail: line(`${p.number} · ${p.name}`, p.project, p.totalCents ? fmtEUR(Number(p.totalCents) / 100) : '') };
+    case 'procurement_offer_received': return { title: kind('procurement_offer_received'), detail: line(p.name, p.project, p.totalCents ? fmtEUR(Number(p.totalCents) / 100) : '') };
+    case 'procurement_offer_declined': return { title: kind('procurement_offer_declined'), detail: line(p.name, p.project) };
+    case 'procurement_order_late': return { title: kind('procurement_order_late'), detail: line(p.package, p.project) };
+    case 'procurement_deadline_near': return { title: kind('procurement_deadline_near'), detail: line(p.name, p.activity, p.project) };
+    case 'procurement_deadline_passed': return { title: kind('procurement_deadline_passed'), detail: line(p.name, p.activity, p.project) };
     default: return { title: n.body || NOTIFY.title, detail: '' };
   }
 }

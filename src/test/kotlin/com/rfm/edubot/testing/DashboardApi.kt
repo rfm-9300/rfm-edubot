@@ -65,6 +65,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.header
@@ -189,6 +190,25 @@ internal class DashboardApi(
             fields.forEach { (name, value) -> append(name, value) }
         }
         val response = http.submitFormWithBinaryData(path, form) { bearerAuth(token) }
+        return Reply(response.status, response.bodyAsText())
+    }
+
+    /**
+     * A multipart form as a browser sends it with any [method]: the [fields], and a `file` part when [file] (its name and
+     * bytes) is given. A form with no file is how an edit that keeps the stored one is sent.
+     */
+    suspend fun TestCompany.form(
+        method: String, path: String, fields: Map<String, String> = emptyMap(), file: Pair<String, ByteArray>? = null, token: String = this.token,
+    ): Reply {
+        val form = formData {
+            file?.let { (name, bytes) -> append("file", bytes, Headers.build { append(HttpHeaders.ContentDisposition, "filename=\"$name\"") }) }
+            fields.forEach { (name, value) -> append(name, value) }
+        }
+        val response = http.request(path) {
+            this.method = HttpMethod.parse(method)
+            bearerAuth(token)
+            setBody(MultiPartFormDataContent(form))
+        }
         return Reply(response.status, response.bodyAsText())
     }
 

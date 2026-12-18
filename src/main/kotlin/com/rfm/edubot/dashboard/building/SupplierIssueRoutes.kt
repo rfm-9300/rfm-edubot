@@ -3,11 +3,14 @@ package com.rfm.edubot.dashboard.building
 import com.rfm.edubot.building.BuildingRecords
 import com.rfm.edubot.building.Outcome
 import com.rfm.edubot.building.PhotoStore
+import com.rfm.edubot.building.ProcurementService
 import com.rfm.edubot.building.SiteIssueService
 import com.rfm.edubot.building.SitePhotoService
 import com.rfm.edubot.building.Stamp
 import com.rfm.edubot.building.SupplierLinkRepository
+import com.rfm.edubot.building.api.SupplierDeclineRequest
 import com.rfm.edubot.building.api.SupplierIssueStatusRequest
+import com.rfm.edubot.building.api.SupplierOfferRequest
 import com.rfm.edubot.building.api.supplierIssuesDto
 import com.rfm.edubot.building.model.IssueStatus
 import com.rfm.edubot.building.model.SupplierLink
@@ -43,8 +46,10 @@ import org.bson.types.ObjectId
 
 /**
  * The page a supplier opens, without an account, to see the site issues assigned to them across the company's
- * projects and say they started or fixed one, with a note and photos: `/app/share/issues/{token}`. It shows no money,
- * no client and no other issue, and works while the company is active, the supplier isn't archived and the link is on.
+ * projects and say they started or fixed one, with a note and photos, and to answer the price requests the company
+ * sent them: `/app/share/issues/{token}`. It shows no money of the company's, no client and no other issue, and what
+ * a price request shows is what is asked, never what the company expects to pay or what others offered. It works while
+ * the company is active, the supplier isn't archived and the link is on.
  */
 internal fun Route.supplierIssueRoutes(mongo: MongoModule, tenants: TenantRepository, storagePath: () -> String) {
     val store = PhotoStore(storagePath)
@@ -67,6 +72,9 @@ internal fun Route.supplierIssueRoutes(mongo: MongoModule, tenants: TenantReposi
 
         /** One of this supplier's issues, or null. */
         suspend fun issue(raw: String?) = raw?.takeIf(ObjectId::isValid)?.let { records.issues.findById(ObjectId(it)) }?.takeIf { it.supplierId == supplier.id }
+
+        /** One price request addressed to this supplier, or null. */
+        suspend fun request(raw: String?) = raw?.takeIf(ObjectId::isValid)?.let { records.priceRequests.findById(ObjectId(it)) }?.takeIf { it.supplierId == supplier.id }
     }
 
     suspend fun ApplicationCall.access(): Access? {
@@ -97,6 +105,34 @@ internal fun Route.supplierIssueRoutes(mongo: MongoModule, tenants: TenantReposi
         val request = call.receive<SupplierIssueStatusRequest>()
         val outcome = withContext(access.actor(request.name)) {
             SiteIssueService(access.records).moveBySupplier(issue.id, access.supplier.id, request.status, request.name, request.note, call.linkProof(), access.stamp(request.name))
+        }
+        when (outcome) {
+            is Outcome.Done -> call.respond(access.dto())
+            is Outcome.Refused -> call.respondRefused(outcome)
+            Outcome.NotFound -> call.respond(HttpStatusCode.NotFound)
+        }
+    }
+    // The price requests the company sent them: an offer (or a change to it), or that they will not bid. Both keep the
+    // name typed, the time and where it came from, and ring the team's bell.
+    post("/app/share/issues/{token}/requests/{requestId}/offer") {
+        val access = call.access() ?: return@post
+        val request = access.request(call.parameters["requestId"]) ?: return@post call.respond(HttpStatusCode.NotFound)
+        val body = call.receive<SupplierOfferRequest>()
+        val outcome = withContext(access.actor(body.name)) {
+            ProcurementService(access.records).answerFromLink(request.id, access.supplier.id, body.name, body.toDraft(), call.linkProof(), access.stamp(body.name))
+        }
+        when (outcome) {
+            is Outcome.Done -> call.respond(access.dto())
+            is Outcome.Refused -> call.respondRefused(outcome)
+            Outcome.NotFound -> call.respond(HttpStatusCode.NotFound)
+        }
+    }
+    post("/app/share/issues/{token}/requests/{requestId}/decline") {
+        val access = call.access() ?: return@post
+        val request = access.request(call.parameters["requestId"]) ?: return@post call.respond(HttpStatusCode.NotFound)
+        val body = call.receive<SupplierDeclineRequest>()
+        val outcome = withContext(access.actor(body.name)) {
+            ProcurementService(access.records).declineFromLink(request.id, access.supplier.id, body.name, body.toDraft(), call.linkProof(), access.stamp(body.name))
         }
         when (outcome) {
             is Outcome.Done -> call.respond(access.dto())

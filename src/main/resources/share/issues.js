@@ -1,7 +1,8 @@
 /* The page a supplier opens from the company's link (/app/share/issues/{token}), with no account: the site issues
    assigned to them across the company's projects, where each one is, its photos, and a way to say they started it
-   or fixed it, with a note and photos of the work. Closing an issue stays with the company's team. It reads and
-   writes only under its own link, in the company's language. Photos are shrunk in the browser (admin/common.js). */
+   or fixed it, with a note and photos of the work, and the price requests the company sent them (requests.js).
+   Closing an issue stays with the company's team. It reads and writes only under its own link, in the company's
+   language. Photos are shrunk in the browser (admin/common.js). */
 (function () {
   const root = document.getElementById('share');
   const viewer = document.getElementById('share-viewer');
@@ -66,26 +67,33 @@
 
   function render(d, notice = '', focusId = '') {
     data = d;
-    document.title = `${t('eyebrow')} · ${d.company}`;
+    const requests = d.requests || [];
+    const aboutRequest = focusId.startsWith('request-');
+    const hasIssues = d.issues.length > 0;
+    const eyebrow = t(requests.length && hasIssues ? 'eyebrowBoth' : requests.length ? 'eyebrowRequests' : 'eyebrow');
+    const intro = t(requests.length && hasIssues ? 'introBoth' : requests.length ? 'introRequests' : 'intro', { company: d.company });
+    document.title = `${eyebrow} · ${d.company}`;
     const open = d.issues.filter(i => i.status === 'OPEN' || i.status === 'IN_PROGRESS');
     const done = d.issues.filter(i => !open.includes(i));
     root.innerHTML = `
       <header class="share__head">
         <div class="share__brand">
           ${d.hasLogo ? `<span class="share__logo"><img src="${esc(`${base}/logo`)}" alt="${esc(d.company)}" /></span>` : ''}
-          <div><div class="share__company">${esc(d.company)}</div><div class="share__eyebrow">${esc(t('eyebrow'))}</div></div>
+          <div><div class="share__company">${esc(d.company)}</div><div class="share__eyebrow">${esc(eyebrow)}</div></div>
         </div>
         <h1 class="share__title">${esc(t('title', { name: d.supplier }))}</h1>
-        <p class="share__sub">${esc(t('intro', { company: d.company }))}</p>
+        <p class="share__sub">${esc(intro)}</p>
       </header>
-      ${notice ? `<p class="notice notice--info" role="status">${esc(notice)}</p>` : ''}
-      <section class="panel"><header class="panel__head"><h2 class="panel__title">${esc(t('open'))} <span class="tag">${open.length}</span></h2></header>
-        ${open.length ? open.map(issueHtml).join('') : `<p class="share__none">${esc(t('none'))}</p>`}</section>
+      ${notice && !aboutRequest ? `<p class="notice notice--info" role="status">${esc(notice)}</p>` : ''}
+      ${window.ShareRequests ? ShareRequests.html(requests, ctx, aboutRequest ? { id: focusId.slice('request-'.length), notice } : null) : ''}
+      ${hasIssues || !requests.length ? `<section class="panel"><header class="panel__head"><h2 class="panel__title">${esc(t('open'))} <span class="tag">${open.length}</span></h2></header>
+        ${open.length ? open.map(issueHtml).join('') : `<p class="share__none">${esc(t('none'))}</p>`}</section>` : ''}
       ${done.length ? `<section class="panel"><header class="panel__head"><h2 class="panel__title">${esc(t('done'))} <span class="tag">${done.length}</span></h2></header>${done.map(issueHtml).join('')}</section>` : ''}
       <p class="hint">${esc(t('consent'))}</p>
       <footer class="share__foot"><span>${esc(d.company)}</span><span>${esc(I18N.t('app.poweredBy'))} <strong>The Bots Lab</strong></span></footer>`;
     wire();
-    if (focusId) document.getElementById(`issue-${focusId}`)?.scrollIntoView({ block: 'start' });
+    if (window.ShareRequests) ShareRequests.wire(root, ctx);
+    if (focusId) (document.getElementById(focusId) || document.getElementById(`issue-${focusId}`))?.scrollIntoView({ block: 'start' });
   }
 
   function wire() {
@@ -177,6 +185,9 @@
     document.title = I18N.t('share.gone');
     root.innerHTML = `<div class="panel"><div class="empty"><p class="empty__title">${esc(I18N.t('share.gone'))}</p><p class="empty__desc">${esc(I18N.t('share.goneDesc'))}</p></div></div>`;
   }
+
+  // What requests.js needs from this page.
+  const ctx = { base, t, esc, day, when, locale, savedName, keepName, errorText, render: (...args) => render(...args), load: () => load() };
 
   function load() {
     return fetch(`${base}/data`, { headers: { Accept: 'application/json' } })

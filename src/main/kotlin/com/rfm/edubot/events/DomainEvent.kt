@@ -69,6 +69,18 @@ object SubjectTypes {
     const val SITE_ISSUE = "site_issue"
     const val CHANGE_ORDER = "change_order"
     const val MEASUREMENT = "measurement"
+    /** Something a person owes a project: its tasks, from the team or from a decision in a meeting. */
+    const val PROJECT_TASK = "project_task"
+    /** The minutes of a meeting about a project. */
+    const val MEETING = "meeting"
+    /** An inspection of a project's work: points with results, photos and the issues raised for what was not conform. */
+    const val QUALITY_CHECK = "quality_check"
+    /** A paper a supplier gave the company (insurance, licence, certificate) and the day it ends. */
+    const val SUPPLIER_DOCUMENT = "supplier_document"
+    /** A group of things a project buys together: its lines, the suppliers asked for a price, and who won each line. */
+    const val PURCHASE_PACKAGE = "purchase_package"
+    /** What a project asked a supplier to deliver, with its deliveries and the invoices set against it. */
+    const val PURCHASE_ORDER = "purchase_order"
     const val SITE_PHOTO = "site_photo"
     /** A client update the team posted on a project's page. */
     const val REPORT = "report"
@@ -110,6 +122,63 @@ object DomainEventTypes {
     /** Health is computed, not written: an hourly watch appends these the first time it sees a project turn at risk or delayed. */
     const val PROJECT_AT_RISK = "project.at_risk"
     const val PROJECT_DELAYED = "project.delayed"
+    /** The plan's critical path slipped more than two working days past its baseline: the hourly schedule watch appends it. */
+    const val PROJECT_CRITICAL_DELAYED = "project.critical_delayed"
+    const val TASK_CREATED = "task.created"
+    const val TASK_UPDATED = "task.updated"
+    const val TASK_COMPLETED = "task.completed"
+    const val TASK_REOPENED = "task.reopened"
+    const val TASK_DELETED = "task.deleted"
+    /** An open task is past its day: the hourly task watch appends it the first time it sees it. */
+    const val TASK_OVERDUE = "task.overdue"
+    /** An open task is two working days past its day: the direction is told. */
+    const val TASK_ESCALATED = "task.escalated"
+    const val SUPPLIER_DOCUMENT_ADDED = "supplier_document.added"
+    const val SUPPLIER_DOCUMENT_UPDATED = "supplier_document.updated"
+    const val SUPPLIER_DOCUMENT_DELETED = "supplier_document.deleted"
+    /** A supplier's document ends in 60, 30 or 15 days (`days`, `window`): the daily watch appends it the first time it sees it that close. */
+    const val SUPPLIER_DOCUMENT_EXPIRING = "supplier_document.expiring"
+    /** A supplier's document ended the day before or earlier (`days` ago): the daily watch appends it once. */
+    const val SUPPLIER_DOCUMENT_EXPIRED = "supplier_document.expired"
+    const val PURCHASE_PACKAGE_CREATED = "purchase_package.created"
+    const val PURCHASE_PACKAGE_UPDATED = "purchase_package.updated"
+    const val PURCHASE_PACKAGE_DELETED = "purchase_package.deleted"
+    /** Suppliers were asked for a price on a package (`suppliers`: how many). */
+    const val PURCHASE_PACKAGE_CONSULTED = "purchase_package.consulted"
+    /** A supplier's offer for a package came in, typed by the team or sent from the supplier's link. */
+    const val PURCHASE_PACKAGE_OFFER_RECEIVED = "purchase_package.offer_received"
+    /** A supplier will not bid on a package, said by the team for them or by the supplier from their link (`via`). */
+    const val PURCHASE_PACKAGE_OFFER_DECLINED = "purchase_package.offer_declined"
+    /** An award above the company's approval limit waits for an admin. */
+    const val PURCHASE_PACKAGE_AWARD_PROPOSED = "purchase_package.award_proposed"
+    /** A package was awarded, by an admin's approval or because nobody's approval was needed; its orders are issued. */
+    const val PURCHASE_PACKAGE_AWARDED = "purchase_package.awarded"
+    const val PURCHASE_PACKAGE_AWARD_REJECTED = "purchase_package.award_rejected"
+    /** A package that supplies a plan activity is less than ten days from the day its award is due and has no approved award; told once per due day. */
+    const val PURCHASE_PACKAGE_DEADLINE_NEAR = "purchase_package.deadline_near"
+    /** The day a package's award was due has passed, or the work it supplies began, with no approved award. */
+    const val PURCHASE_PACKAGE_DEADLINE_PASSED = "purchase_package.deadline_passed"
+    /** An order was issued to a supplier. */
+    const val PURCHASE_ORDER_ISSUED = "purchase_order.issued"
+    const val PURCHASE_ORDER_UPDATED = "purchase_order.updated"
+    const val PURCHASE_ORDER_DELIVERY_RECORDED = "purchase_order.delivery_recorded"
+    /** The last of an order's goods arrived. */
+    const val PURCHASE_ORDER_DELIVERED = "purchase_order.delivered"
+    /** An open order is still not delivered in full the day after its expected day; told once per expected day by the hourly watch. */
+    const val PURCHASE_ORDER_LATE = "purchase_order.late"
+    const val PURCHASE_ORDER_INVOICE_ADDED = "purchase_order.invoice_added"
+    const val PURCHASE_ORDER_CLOSED = "purchase_order.closed"
+    const val PURCHASE_ORDER_CANCELLED = "purchase_order.cancelled"
+    const val QUALITY_CHECK_CREATED = "quality_check.created"
+    const val QUALITY_CHECK_UPDATED = "quality_check.updated"
+    /** A check was signed off: every point answered, each non-conformity followed up, each photo asked for taken. */
+    const val QUALITY_CHECK_SIGNED_OFF = "quality_check.signed_off"
+    /** A signed-off check was corrected, with the reason (`changed` points, `reason`, `correctedBy`). */
+    const val QUALITY_CHECK_CORRECTED = "quality_check.corrected"
+    const val QUALITY_CHECK_DELETED = "quality_check.deleted"
+    const val MEETING_RECORDED = "meeting.recorded"
+    const val MEETING_UPDATED = "meeting.updated"
+    const val MEETING_DELETED = "meeting.deleted"
     const val SITE_LOG_CREATED = "site_log.created"
     const val SITE_ISSUE_CREATED = "site_issue.created"
     const val SITE_ISSUE_STATUS_CHANGED = "site_issue.status_changed"
@@ -156,6 +225,10 @@ object DomainEventTypes {
     const val PROJECT_DELETED = "project.deleted"
     /** The phases were rewritten, or one phase's progress was set (`phase`, `toPct`). */
     const val PROJECT_PHASES_CHANGED = "project.phases_changed"
+    /** The plan's activities, progress or calendar changed (`action` says which). */
+    const val PROJECT_SCHEDULE_CHANGED = "project.schedule_changed"
+    const val PROJECT_BASELINE_SET = "project.baseline_set"
+    const val PROJECT_SCHEDULE_IMPORTED = "project.schedule_imported"
     /** The client's page was turned on or off, its link renewed, or its budget shown or hidden (`action`). */
     const val PROJECT_SHARE_CHANGED = "project.share_changed"
     const val PROJECT_RETENTION_INVOICED = "project.retention_invoiced"
@@ -217,6 +290,21 @@ object DomainEventTypes {
         EventTypeSpec(PROJECT_STATUS_CHANGED, SubjectTypes.PROJECT, DashboardModules.PROJECTS),
         EventTypeSpec(PROJECT_AT_RISK, SubjectTypes.PROJECT, DashboardModules.PROJECTS),
         EventTypeSpec(PROJECT_DELAYED, SubjectTypes.PROJECT, DashboardModules.PROJECTS),
+        EventTypeSpec(PROJECT_CRITICAL_DELAYED, SubjectTypes.PROJECT, DashboardModules.PROJECTS),
+        EventTypeSpec(TASK_CREATED, SubjectTypes.PROJECT_TASK, DashboardModules.PROJECTS),
+        EventTypeSpec(TASK_COMPLETED, SubjectTypes.PROJECT_TASK, DashboardModules.PROJECTS),
+        EventTypeSpec(TASK_OVERDUE, SubjectTypes.PROJECT_TASK, DashboardModules.PROJECTS),
+        EventTypeSpec(TASK_ESCALATED, SubjectTypes.PROJECT_TASK, DashboardModules.PROJECTS),
+        EventTypeSpec(QUALITY_CHECK_SIGNED_OFF, SubjectTypes.QUALITY_CHECK, DashboardModules.PROJECTS),
+        EventTypeSpec(QUALITY_CHECK_CORRECTED, SubjectTypes.QUALITY_CHECK, DashboardModules.PROJECTS),
+        EventTypeSpec(PURCHASE_PACKAGE_AWARD_PROPOSED, SubjectTypes.PURCHASE_PACKAGE, DashboardModules.PROJECTS),
+        EventTypeSpec(PURCHASE_PACKAGE_DEADLINE_NEAR, SubjectTypes.PURCHASE_PACKAGE, DashboardModules.PROJECTS),
+        EventTypeSpec(PURCHASE_PACKAGE_DEADLINE_PASSED, SubjectTypes.PURCHASE_PACKAGE, DashboardModules.PROJECTS),
+        EventTypeSpec(PURCHASE_ORDER_ISSUED, SubjectTypes.PURCHASE_ORDER, DashboardModules.PROJECTS),
+        EventTypeSpec(PURCHASE_ORDER_DELIVERED, SubjectTypes.PURCHASE_ORDER, DashboardModules.PROJECTS),
+        EventTypeSpec(PURCHASE_ORDER_LATE, SubjectTypes.PURCHASE_ORDER, DashboardModules.PROJECTS),
+        EventTypeSpec(SUPPLIER_DOCUMENT_EXPIRING, SubjectTypes.SUPPLIER_DOCUMENT, DashboardModules.SUPPLIERS),
+        EventTypeSpec(SUPPLIER_DOCUMENT_EXPIRED, SubjectTypes.SUPPLIER_DOCUMENT, DashboardModules.SUPPLIERS),
         EventTypeSpec(SITE_LOG_CREATED, SubjectTypes.SITE_LOG, DashboardModules.SITE_DIARY),
         EventTypeSpec(SITE_ISSUE_CREATED, SubjectTypes.SITE_ISSUE, DashboardModules.SITE_ISSUES),
         EventTypeSpec(SITE_ISSUE_STATUS_CHANGED, SubjectTypes.SITE_ISSUE, DashboardModules.SITE_ISSUES),

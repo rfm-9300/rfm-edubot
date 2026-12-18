@@ -169,6 +169,10 @@ internal data class ChangeStatusRequest(val status: String = "", val decidedBy: 
 @Serializable
 internal data class ShareSettingsRequest(val showBudget: Boolean? = null)
 
+/** What is still to be spent on the job beyond what is spent and committed: euros (zero is an answer), or null to take the suggestion. */
+@Serializable
+internal data class RemainingCostRequest(val remainingCostEur: Double? = null)
+
 /** A supplier's step on an issue from their link: `IN_PROGRESS` or `RESOLVED`, in their own name. */
 @Serializable
 internal data class SupplierIssueStatusRequest(val status: String = "", val name: String = "", val note: String? = null)

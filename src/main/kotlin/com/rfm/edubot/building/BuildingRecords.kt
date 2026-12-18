@@ -33,6 +33,16 @@ class BuildingRecords(mongo: MongoModule, val tenantId: ObjectId) {
     val measurements by lazy { MeasurementRepository(mongo, tenantId) }
     val reports by lazy { ProjectReportRepository(mongo, tenantId) }
     val supplierLinks by lazy { SupplierLinkRepository(mongo, tenantId) }
+    val schedules by lazy { ScheduleRepository(mongo, tenantId) }
+    val tasks by lazy { TaskRepository(mongo, tenantId) }
+    val meetings by lazy { MeetingRepository(mongo, tenantId) }
+    val supplierDocuments by lazy { SupplierDocumentRepository(mongo, tenantId) }
+    val qualityTemplates by lazy { QualityTemplateRepository(mongo, tenantId) }
+    val qualityChecks by lazy { QualityCheckRepository(mongo, tenantId) }
+    val purchasePackages by lazy { PurchasePackageRepository(mongo, tenantId) }
+    val priceRequests by lazy { PriceRequestRepository(mongo, tenantId) }
+    val purchaseOrders by lazy { PurchaseOrderRepository(mongo, tenantId) }
+    val procurementSettings by lazy { ProcurementSettingsRepository(mongo, tenantId) }
     val clients by lazy { ClientRepository(mongo, tenantId) }
     val quotes by lazy { QuoteRepository(mongo, tenantId) }
     val invoices by lazy { InvoiceRepository(mongo, tenantId) }

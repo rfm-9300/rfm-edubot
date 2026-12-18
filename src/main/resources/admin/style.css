@@ -677,6 +677,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl__avatar { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: var(--r-xs); background: var(--bg-deep); color: var(--ink-2); font-size: 9.5px; font-weight: 800; letter-spacing: 0.02em; }
 .tbl td.is-bad { color: var(--bad-ink); }
 .tbl__pills { display: grid; justify-items: start; gap: 4px; }
+/* Pills side by side, wrapping, in a record's field: a pill is a flex box, so loose siblings would stack. */
+.pill-group { display: flex; flex-wrap: wrap; gap: 6px; }
 /* A name cell's .tbl__title holds the name and a .tbl__aside status, which only shows in a .tbl--stack card. */
 .tbl .tbl__aside { display: none; }
 /* A link inside a cell's text (a punch's place on the map), coloured like links in chat bubbles. */
@@ -881,7 +883,8 @@ html[data-theme="dark"] .lbl .req { color: var(--accent); }
 }
 .inp::placeholder, .txt::placeholder { color: var(--ink-faint); font-weight: 600; }
 .inp:hover, .sel:hover, .txt:hover { border-color: var(--hairline-strong); }
-.inp:focus, .sel:focus, .txt:focus { border-color: var(--focus-border); box-shadow: var(--focus-ring); background: var(--surface); }
+/* background-color, not the shorthand: a select's chevron is a background image and must survive the focus. */
+.inp:focus, .sel:focus, .txt:focus { border-color: var(--focus-border); box-shadow: var(--focus-ring); background-color: var(--surface); }
 .inp:disabled, .sel:disabled, .txt:disabled { background: var(--surface-2); color: var(--ink-faint); cursor: not-allowed; }
 .inp--mono  { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .inp--right { text-align: right; }
@@ -1006,6 +1009,7 @@ html[data-theme="dark"] .record-bar__avatar { color: var(--accent); }
 .print-frame { position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0; }
 @media (max-width: 560px) {
   .record-kpis, .record-kpis[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-kpis[data-count="3"] > :last-child { grid-column: 1 / -1; }
   .record-card__head { grid-template-columns: auto minmax(0, 1fr); }
   .record-card__head > .actions { grid-column: 1 / -1; justify-self: start; }
 }
@@ -2871,6 +2875,100 @@ button.gantt__label:focus-visible { outline: none; box-shadow: inset 0 0 0 2px v
 .gantt__done { position: absolute; top: 0; bottom: 0; left: 0; background: var(--tone, var(--accent)); }
 .gantt__now { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--bad); opacity: 0.75; }
 .gantt__undated { position: absolute; top: 50%; left: 10px; color: var(--ink-mute); font-size: 12px; transform: translateY(-50%); }
+/* An activity's baseline is a thin line under its bar; a milestone, with no length, is a diamond (hollow until it is done). */
+.gantt__base { position: absolute; top: calc(50% + 12px); height: 3px; min-width: 4px; border-radius: 2px; background: var(--ink-mute); opacity: 0.6; }
+.gantt__milestone { position: absolute; top: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 2px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--tone, var(--accent)); transform: translateY(-50%) rotate(45deg); }
+.gantt__milestone.is-done { background: var(--tone, var(--accent)); }
+/* The zones an activity is measured by (a floor, a block): a name, how far it is, remove. */
+.plan-zones { display: grid; gap: 8px; }
+.plan-zones:empty { display: none; }
+.plan-zone { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+
+/* A list of one-line texts typed in a form (a meeting's points and decisions): a row each, with remove at its end. */
+.list-editor { display: grid; gap: 8px; }
+.list-editor:empty { display: none; }
+.list-editor__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+
+/* A meeting's decisions: the words, and at the side what the decision became (a task to open) or the button that makes it. */
+.decisions { margin: 0; padding: 0; list-style: none; }
+.decision { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line-soft); }
+.decision:last-child { border-bottom: 0; }
+.decision__text { flex: 1; min-width: 0; margin: 0; color: var(--ink); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.decision__side { display: flex; flex: none; align-items: center; }
+.decision__task, .point__issue { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 10px 4px 6px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.decision__task:hover, .point__issue:hover { background: var(--surface-2); }
+.decision__task:focus-visible, .point__issue:focus-visible { outline: none; border-color: var(--focus-border); box-shadow: var(--focus-ring); }
+.decision__task-text, .point__issue-text { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+@media (max-width: 560px) {
+  .decision { flex-direction: column; }
+}
+
+/* A quality check's points: the words, the answer (the one chosen in the tone of its result), a note and the evidence. */
+.points { margin: 0; padding: 0; list-style: none; }
+.point { display: grid; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line-soft); }
+.point:last-child { border-bottom: 0; }
+.point__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.point__text { flex: 1; min-width: 0; margin: 0; color: var(--ink); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.point__answers { display: flex; flex-wrap: wrap; gap: 6px; }
+.point__answers .chip.is-on { box-shadow: none; }
+.point__answers .chip.is-on[data-tone="ok"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok-ink); }
+.point__answers .chip.is-on[data-tone="bad"] { background: var(--bad-soft); border-color: var(--bad); color: var(--bad-ink); }
+.point__answers .chip.is-on[data-tone="neutral"] { background: var(--surface-2); border-color: var(--ink-faint); color: var(--ink-2); }
+.point__note { width: 100%; }
+.point__note-text { margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.point__evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* A point as a line of the points editor: its words, the "photo required" chip, remove. */
+.list-editor__row--point { grid-template-columns: minmax(0, 1fr) auto auto; }
+
+/* A package's item as a line of the items editor: the words, the quantity, the unit, what it is budgeted at, remove. */
+.list-editor__row--item { grid-template-columns: minmax(0, 1fr) 96px 72px 112px auto; }
+.list-editor__head { display: grid; gap: 8px; margin-bottom: 4px; color: var(--ink-mute); font-size: 12px; font-weight: 700; }
+.list-editor__head--item { grid-template-columns: minmax(0, 1fr) 96px 72px 112px 30px; }
+@media (max-width: 560px) {
+  .list-editor__head--item { display: none; }
+  .list-editor__row--item { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+  .list-editor__row--item > [data-row-text] { grid-column: 1 / -1; }
+}
+
+/* A supplier's offer, or a delivery, line by line: the words of the line, then the field for its price or quantity. */
+.offer-lines, .award-lines { display: grid; gap: 8px; }
+.offer-line, .award-line { display: grid; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.offer-line { grid-template-columns: minmax(0, 1fr) 120px auto; }
+.award-line { grid-template-columns: minmax(0, 1fr) minmax(200px, 1.2fr); }
+.offer-line__text, .award-line__text { display: grid; gap: 2px; min-width: 0; }
+.offer-line__name, .award-line__name { color: var(--ink); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.offer-line__qty, .award-line__qty { color: var(--ink-mute); font-size: 12px; }
+.offer-line__total { min-width: 72px; color: var(--ink-2); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.offer-total { color: var(--ink-mute); font-size: 13px; }
+.offer-total strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .offer-line { grid-template-columns: minmax(0, 1fr) 112px; }
+  .offer-line__total { grid-column: 1 / -1; text-align: left; }
+  .offer-line__total:empty { display: none; }
+  .award-line { grid-template-columns: minmax(0, 1fr); }
+}
+.choice[hidden] { display: none; }
+
+/* Offers side by side: a column for each supplier that answered, the lowest price of a line marked and the chosen one
+   in its own tone, the line's own column kept in view while the table scrolls sideways. */
+.compare th, .compare td { vertical-align: top; }
+.compare thead th:first-child, .compare tbody td:first-child, .compare tfoot td:first-child { position: sticky; left: 0; z-index: 1; min-width: 150px; background: var(--surface); }
+.compare__cell, .compare__none { min-width: 116px; }
+.compare__price { display: block; color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.compare__line { display: block; color: var(--ink-mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+.compare__cell .pill { margin-top: 4px; }
+.compare__cell.is-best { background: var(--accent-soft); }
+.compare__cell.is-chosen { background: var(--ok-soft); }
+.compare__none { color: var(--ink-faint); }
+/* The shared table styles pad the body only; the totals row takes the same padding, so its label lines up with the rows above. */
+.compare tfoot td { padding: 13px 18px; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; }
+.record .compare tfoot td { padding: 10px 12px; }
+html[data-layout="minimal"] .compare tfoot td { padding: 11px 16px; }
+
+/* A file already stored with a record, in its form: the name and size, and the way to open it. */
+.file-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
+.file-row__name { min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
+.file-row__size { display: block; color: var(--ink-mute); font-size: 12px; font-weight: 600; }
 .panel__body > .gantt { margin: -4px -16px; }
 @media (max-width: 560px) {
   .gantt { --gantt-label: minmax(96px, 128px); }

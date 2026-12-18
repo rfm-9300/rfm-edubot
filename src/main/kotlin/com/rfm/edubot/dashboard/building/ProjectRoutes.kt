@@ -1,11 +1,13 @@
 package com.rfm.edubot.dashboard.building
 
+import com.rfm.edubot.building.Outcome
 import com.rfm.edubot.building.PhotoStore
 import com.rfm.edubot.building.SitePhotoService
 import com.rfm.edubot.building.api.PhaseProgressRequest
 import com.rfm.edubot.building.api.PhasesRequest
 import com.rfm.edubot.building.api.PhotoUpdateRequest
 import com.rfm.edubot.building.api.ProjectRequest
+import com.rfm.edubot.building.api.RemainingCostRequest
 import com.rfm.edubot.building.api.ShareSettingsRequest
 import com.rfm.edubot.building.api.costsDto
 import com.rfm.edubot.building.api.dto
@@ -18,6 +20,7 @@ import com.rfm.edubot.dashboard.DashboardModules
 import com.rfm.edubot.dashboard.recordTagRoutes
 import com.rfm.edubot.dashboard.isAdmin
 import com.rfm.edubot.dashboard.requireModule
+import com.rfm.edubot.dashboard.requireModules
 import com.rfm.edubot.http.ApiErrors
 import com.rfm.edubot.http.ErrorBody
 import com.rfm.edubot.http.idParam
@@ -79,8 +82,26 @@ internal object ProjectRoutes : DashboardFeature(DashboardModules.PROJECTS) {
                 val b = deps.building(call)
                 val withBills = b.ctx.requireModule(DashboardModules.PAYMENTS)
                 val withHours = b.ctx.requireModule(DashboardModules.TIMESHEETS)
-                val costs = b.costs.costs(call.idParam("id"), withBills, withHours) ?: return@get call.respond(HttpStatusCode.NotFound)
+                val withOrders = b.ctx.requireModule(DashboardModules.SUPPLIERS)
+                val costs = b.costs.costs(call.idParam("id"), withBills, withHours, withOrders) ?: return@get call.respond(HttpStatusCode.NotFound)
                 call.respond(b.records.costsDto(costs))
+            }
+            // The forecast belongs to a company with purchasing: what the team says is still to be spent, answered with the costs as they now stand.
+            requireModules(DashboardModules.SUPPLIERS) {
+                put("/projects/{id}/costs/remaining") {
+                    val b = deps.building(call)
+                    val request = call.receive<RemainingCostRequest>()
+                    when (val outcome = b.projects.setRemainingCost(call.idParam("id"), request.remainingCostEur, b.stamp)) {
+                        is Outcome.Done -> {
+                            val withBills = b.ctx.requireModule(DashboardModules.PAYMENTS)
+                            val withHours = b.ctx.requireModule(DashboardModules.TIMESHEETS)
+                            val costs = b.costs.costs(outcome.value.id, withBills, withHours, withOrders = true) ?: return@put call.respond(HttpStatusCode.NotFound)
+                            call.respond(b.records.costsDto(costs))
+                        }
+                        is Outcome.Refused -> call.respondRefused(outcome)
+                        Outcome.NotFound -> call.respond(HttpStatusCode.NotFound)
+                    }
+                }
             }
             delete("/projects/{id}") {
                 val b = deps.building(call)
@@ -146,8 +167,7 @@ internal object ProjectRoutes : DashboardFeature(DashboardModules.PROJECTS) {
             }
             delete("/photos/{id}") {
                 val b = deps.building(call)
-                b.photos.delete(call.idParam("id")) ?: return@delete call.respond(HttpStatusCode.NotFound)
-                call.respond(DeletedDto(true))
+                call.respondOutcome(b.photos.delete(call.idParam("id"))) { DeletedDto(true) }
             }
         }
     }
@@ -192,6 +212,8 @@ internal suspend fun ApplicationCall.receivePhoto(): SitePhotoService.Upload? {
         thumb = small,
         logId = fields["logId"],
         issueId = fields["issueId"],
+        checkId = fields["checkId"],
+        checkItemId = fields["checkItemId"],
         phaseId = fields["phaseId"],
         caption = fields["caption"],
         shared = fields["shared"]?.toBooleanStrictOrNull(),

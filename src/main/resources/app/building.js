@@ -86,15 +86,17 @@ const nextMonthKey = key => {
 
 /**
  * A Gantt of [rows] ({ label, sub, start, end, pct, tone, open }) across whole months, today marked. A row
- * without dates says so in its track. `open` makes the label a button with that data-gantt-open value.
+ * without dates says so in its track. `open` makes the label a button with that data-gantt-open value. A row with
+ * `baseStart` and `baseEnd` draws where the plan first had it as a thin line under its bar, and `milestone` draws
+ * a diamond on its start in place of a bar.
  */
 function ganttHtml(rows, headLabel) {
   rows = rows.map(r => (r.start && r.end && r.end < r.start ? { ...r, start: r.end, end: r.start } : r));
   const dated = rows.filter(r => r.start && r.end);
   if (!dated.length) return '';
   const today = todayKey();
-  const first = monthStartKey(dated.reduce((min, r) => (r.start < min ? r.start : min), dated[0].start));
-  const lastEnd = dated.reduce((max, r) => (r.end > max ? r.end : max), dated[0].end);
+  const first = monthStartKey(dated.reduce((min, r) => { const from = r.baseStart && r.baseStart < r.start ? r.baseStart : r.start; return from < min ? from : min; }, dated[0].start));
+  const lastEnd = dated.reduce((max, r) => { const to = r.baseEnd && r.baseEnd > r.end ? r.baseEnd : r.end; return to > max ? to : max; }, dated[0].end);
   const end = nextMonthKey(lastEnd);
   const span = dayNumber(end) - dayNumber(first);
   const at = key => ((dayNumber(key) - dayNumber(first)) / span) * 100;
@@ -110,10 +112,17 @@ function ganttHtml(rows, headLabel) {
   const body = rows.map(r => {
     const label = `<span class="gantt__name">${escapeHTML(r.label)}</span>${r.sub ? `<span class="gantt__sub">${escapeHTML(r.sub)}</span>` : ''}`;
     const labelHtml = r.open ? `<button class="gantt__label" type="button" data-gantt-open="${escapeHTML(r.open)}">${label}</button>` : `<div class="gantt__label">${label}</div>`;
-    const bar = r.start && r.end
-      ? `<span class="gantt__bar" data-tone="${r.tone || 'accent'}" style="left:${at(r.start).toFixed(2)}%;width:${(((dayNumber(r.end) - dayNumber(r.start) + 1) / span) * 100).toFixed(2)}%" title="${escapeHTML(`${fmtDay(r.start)} – ${fmtDay(r.end)} · ${clampPct(r.pct)}%`)}"><span class="gantt__done" style="width:${clampPct(r.pct)}%"></span></span>`
-      : `<span class="gantt__undated">${escapeHTML(BLD.noDates)}</span>`;
-    return `<div class="gantt__row">${labelHtml}<div class="gantt__track">${lines}${bar}${now}</div></div>`;
+    const title = r.start && r.end ? escapeHTML(`${fmtDay(r.start)} – ${fmtDay(r.end)} · ${clampPct(r.pct)}%`) : '';
+    let bar = `<span class="gantt__undated">${escapeHTML(BLD.noDates)}</span>`;
+    if (r.start && r.end && r.milestone) {
+      bar = `<span class="gantt__milestone${clampPct(r.pct) >= 100 ? ' is-done' : ''}" data-tone="${r.tone || 'accent'}" style="left:${(at(r.start) + (0.5 / span) * 100).toFixed(2)}%" title="${title}"></span>`;
+    } else if (r.start && r.end) {
+      bar = `<span class="gantt__bar" data-tone="${r.tone || 'accent'}" style="left:${at(r.start).toFixed(2)}%;width:${(((dayNumber(r.end) - dayNumber(r.start) + 1) / span) * 100).toFixed(2)}%" title="${title}"><span class="gantt__done" style="width:${clampPct(r.pct)}%"></span></span>`;
+    }
+    const base = r.start && r.end && r.baseStart && r.baseEnd
+      ? `<span class="gantt__base" style="left:${at(r.baseStart).toFixed(2)}%;width:${(((dayNumber(r.baseEnd) - dayNumber(r.baseStart) + 1) / span) * 100).toFixed(2)}%" title="${escapeHTML(`${bt('act.baselineLabel')}: ${fmtDay(r.baseStart)} – ${fmtDay(r.baseEnd)}`)}"></span>`
+      : '';
+    return `<div class="gantt__row">${labelHtml}<div class="gantt__track">${lines}${base}${bar}${now}</div></div>`;
   }).join('');
   return `<div class="gantt" role="table" aria-label="${escapeHTML(headLabel)}"><div class="gantt__head"><span class="gantt__head-label">${escapeHTML(headLabel)}</span><div class="gantt__scale">${ticks}</div></div>${body}</div>`;
 }
@@ -192,10 +201,11 @@ function hydratePhotos(root) {
     buildingPhotoSrc(img.dataset.photo, img.dataset.size || 'thumb').then(src => { img.src = src; }).catch(() => {});
   });
 }
-function photoGridHtml(photos) {
+// [flags] false leaves out the "team only" mark, for a place where every photo is (a quality check's evidence).
+function photoGridHtml(photos, { flags = true } = {}) {
   return `<div class="photo-grid">${photos.map(p => `<figure class="photo">
     <button class="photo__open" type="button" data-photo-open="${escapeHTML(p.id)}" aria-label="${escapeHTML(p.caption || bt('photos.openAria', { day: fmtDay(p.day) }))}"><img class="photo__img" data-photo="${escapeHTML(p.id)}" data-size="thumb" alt="" loading="lazy" /></button>
-    ${p.shared ? '' : `<span class="pill photo__flag">${escapeHTML(BLD.photoPrivate)}</span>`}
+    ${p.shared || !flags ? '' : `<span class="pill photo__flag">${escapeHTML(BLD.photoPrivate)}</span>`}
     <figcaption class="photo__caption">${escapeHTML(p.caption || fmtDay(p.day))}</figcaption>
   </figure>`).join('')}</div>`;
 }
@@ -411,7 +421,7 @@ function openPhotoViewer(photo, onChange) {
       toast(BLD.photoDeleted);
       onChange?.();
       closeDrawer();
-    } catch { toast(BLD.photoFailed); }
+    } catch (err) { toast(err?.code ? buildingErrorText(err, BLD.photoFailed) : BLD.photoFailed); }
   });
   openDrawer(photo.caption || fmtDay(photo.day), form, true, { eyebrow: BLD.photoEyebrow });
   hydratePhotos(form);

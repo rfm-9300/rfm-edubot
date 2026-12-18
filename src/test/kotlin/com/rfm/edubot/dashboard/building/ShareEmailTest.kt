@@ -18,6 +18,7 @@ import jakarta.mail.Message
 import jakarta.mail.Multipart
 import jakarta.mail.Part
 import jakarta.mail.internet.InternetAddress
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -99,6 +100,40 @@ class ShareEmailTest {
 
     private suspend fun DashboardApi.history(company: TestCompany, type: String, id: String) =
         DomainEventLog(mongo).timeline(company.tenant.id, SubjectRef(type, id)).filter { it.type.endsWith(".link_emailed") }
+
+    @Test
+    fun `a supplier asked for a price is emailed their link from the request, with the text about prices and no money in it`() {
+        val google = FakeGoogle()
+        dashboardApiTest(mongo, google) {
+            val a = company()
+            connectGmail(a)
+            val projectId = project(a).text("id")!!
+            val pack = a.post("$api/projects/$projectId/purchasing/packages") {
+                put("name", "Pavimentos")
+                putJsonArray("items") { addJsonObject { put("description", "Soalho"); put("quantity", 100.0); put("unit", "m2"); put("budgetUnitEur", 41.5) } }
+            }.text("id")!!
+            val supplier = a.post("/app/api/crm/suppliers") { put("name", "Pisos do Norte"); put("phone", "+351 931 000 222") }.text("id")!!
+            val request = a.post("$api/purchasing/packages/$pack/requests") { putJsonArray("supplierIds") { add(supplier) } }.list("requests").single().str("id")!!
+            val path = "$api/purchasing/requests/$request/link/email"
+
+            assertEquals("link_off", send(a, path, "rui@example.pt").error, "no link yet")
+            val token = a.post("$api/purchasing/requests/$request/link").text("token")!!
+            val draft = draft(a, path)
+            assertNull(draft.text("to"), "suppliers have no email on record: the team types it")
+            assertTrue(draft.text("subject")!!.startsWith("Pedido de preço"), "in the company's language: $draft")
+            assertEquals("no_email", send(a, path, null).error)
+            assertEquals(HttpStatusCode.OK, send(a, path, "rui@example.pt").status)
+            val text = google.sends.last().text()
+            assertTrue("$ORIGIN/app/share/issues/$token" in text, text)
+            assertFalse("€" in text || "41" in text.replace(token, ""), "no money in it")
+            assertEquals(listOf("rui@example.pt"), google.sends.last().recipients())
+            assertEquals(1, history(a, SubjectTypes.SUPPLIER, supplier).count { it.type == DomainEventTypes.SUPPLIER_LINK_EMAILED })
+
+            val b = company()
+            assertEquals(HttpStatusCode.NotFound, send(b, path, "rui@example.pt").status, "another company's request")
+            assertEquals(HttpStatusCode.NotFound, b.post("$api/purchasing/requests/$request/link").status)
+        }
+    }
 
     @Test
     fun `a sent change is emailed to its client with the link and no money, and the send is in the log`() {

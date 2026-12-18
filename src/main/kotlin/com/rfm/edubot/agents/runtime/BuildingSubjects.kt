@@ -1,10 +1,14 @@
 package com.rfm.edubot.agents.runtime
 
 import com.rfm.edubot.building.BuildingRecords
+import com.rfm.edubot.building.ProcurementRules
 import com.rfm.edubot.building.ProjectProgress
 import com.rfm.edubot.building.approvedEffect
+import com.rfm.edubot.building.plannedActivities
+import com.rfm.edubot.building.model.CheckResult
 import com.rfm.edubot.building.model.IssueStatus
 import com.rfm.edubot.building.model.Project
+import com.rfm.edubot.building.model.RequestStatus
 import com.rfm.edubot.crm.model.Client
 import com.rfm.edubot.events.SubjectTypes
 import com.rfm.edubot.persistence.MongoModule
@@ -55,6 +59,107 @@ internal class BuildingSubjects(private val mongo: MongoModule) {
                     assignee?.let { put("assigneeName", it) }
                 })
             }
+            SubjectTypes.PROJECT_TASK -> records.tasks.findById(id)?.let { task ->
+                val project = records.projects.findById(task.projectId) ?: return null
+                val owner = task.ownerId?.let { records.employees.findById(it) }
+                val meeting = task.meetingId?.let { records.meetings.findById(it) }
+                found(records, project, today, formatter, "${task.number} · ${task.title}", "task" to buildJsonObject {
+                    put("id", task.id.toHexString())
+                    put("number", task.number)
+                    put("title", task.title)
+                    task.notes?.let { put("notes", it.take(MAX_TEXT)) }
+                    put("priority", task.priority.name)
+                    put("status", task.status.name)
+                    task.dueDate?.let { put("dueDate", it.toString()) }
+                    put("isOverdue", task.isOverdue(today))
+                    task.dueDate?.takeIf { task.isOverdue(today) }?.let { put("daysLate", it.daysUntil(today)) }
+                    owner?.let { put("ownerName", it.name); put("ownerPhone", it.phone) }
+                    meeting?.let { put("meetingNumber", it.number) }
+                })
+            }
+            SubjectTypes.QUALITY_CHECK -> records.qualityChecks.findById(id)?.let { check ->
+                val project = records.projects.findById(check.projectId) ?: return null
+                val inspector = check.inspectorId?.let { records.employees.findById(it) }
+                val openIssues = records.issues.byIds(check.items.mapNotNull { it.issueId })
+                val followUps = check.items.count { item ->
+                    item.result == CheckResult.NON_CONFORM && (item.issueId?.let { openIssues[it] }?.isOpen ?: true)
+                }
+                found(records, project, today, formatter, "${check.number} · ${check.title}", "check" to buildJsonObject {
+                    put("id", check.id.toHexString())
+                    put("number", check.number)
+                    put("title", check.title)
+                    put("kind", check.kind.name)
+                    put("status", check.status.name)
+                    put("day", check.date.toString())
+                    check.location?.let { put("location", it) }
+                    inspector?.let { put("inspectorName", it.name); put("inspectorPhone", it.phone) }
+                    put("items", check.items.size)
+                    put("conform", check.count(CheckResult.CONFORM))
+                    put("nonConform", check.count(CheckResult.NON_CONFORM))
+                    put("notApplicable", check.count(CheckResult.NOT_APPLICABLE))
+                    put("pending", check.count(CheckResult.PENDING))
+                    put("openNonConformities", followUps)
+                    check.signedOffBy?.let { put("signedOffBy", it) }
+                    put("corrections", check.corrections.size)
+                })
+            }
+            SubjectTypes.PURCHASE_PACKAGE -> records.purchasePackages.findById(id)?.let { pack ->
+                val project = records.projects.findById(pack.projectId) ?: return null
+                val requests = records.priceRequests.forPackage(pack.id)
+                val status = ProcurementRules.status(pack, requests, records.purchaseOrders.forPackage(pack.id))
+                val activity = pack.activityId?.let { id -> records.plannedActivities(project, today).firstOrNull { it.activity.id == id } }
+                val deadline = ProcurementRules.awardDeadline(pack, activity, today)
+                found(records, project, today, formatter, "${pack.number} · ${pack.name}", "purchase" to buildJsonObject {
+                    put("id", pack.id.toHexString())
+                    put("number", pack.number)
+                    put("name", pack.name)
+                    put("kind", pack.kind.name)
+                    put("status", status.name)
+                    put("itemCount", pack.items.size)
+                    put("budget", formatter.formatCents(pack.budgetCents))
+                    put("budgetCents", pack.budgetCents)
+                    pack.needBy?.let { put("needBy", it.toString()) }
+                    put("asked", requests.size)
+                    put("offers", requests.count { it.status == RequestStatus.RECEIVED })
+                    activity?.let { put("activity", "${it.activity.code} · ${it.activity.name}") }
+                    deadline?.let { d ->
+                        put("awardTiming", d.timing.name)
+                        d.awardBy?.let { put("awardBy", it.toString()) }
+                        d.daysLeft?.let { put("daysToAward", it) }
+                    }
+                    pack.award?.let { award ->
+                        put("award", formatter.formatCents(award.totalCents))
+                        put("awardCents", award.totalCents)
+                        put("proposedBy", award.proposedBy)
+                        award.decidedBy?.let { put("decidedBy", it) }
+                    }
+                })
+            }
+            SubjectTypes.PURCHASE_ORDER -> records.purchaseOrders.findById(id)?.let { order ->
+                val project = records.projects.findById(order.projectId) ?: return null
+                val pack = records.purchasePackages.findById(order.packageId)
+                val supplier = records.suppliers.findById(order.supplierId)
+                val late = ProcurementRules.isLate(order, today)
+                found(records, project, today, formatter, listOfNotNull(order.number, supplier?.name).joinToString(" · "), "order" to buildJsonObject {
+                    put("id", order.id.toHexString())
+                    put("number", order.number)
+                    put("status", ProcurementRules.state(order))
+                    put("kind", order.kind.name)
+                    pack?.let { put("packageNumber", it.number); put("packageName", it.name) }
+                    supplier?.let { put("supplierName", it.name); put("supplierPhone", it.phone) }
+                    put("total", formatter.formatCents(order.totalCents))
+                    put("totalCents", order.totalCents)
+                    put("delivered", formatter.formatCents(order.deliveredCents))
+                    put("deliveredCents", order.deliveredCents)
+                    put("invoiced", formatter.formatCents(order.invoicedCents))
+                    put("invoicedCents", order.invoicedCents)
+                    order.expectedOn?.let { put("expectedOn", it.toString()) }
+                    put("isLate", late)
+                    order.expectedOn?.takeIf { late }?.let { put("daysLate", it.daysUntil(today)) }
+                    put("deliveries", order.deliveries.size)
+                    put("invoices", order.invoices.size)
+                })
+            }
             SubjectTypes.CHANGE_ORDER -> records.changes.findById(id)?.let { change ->
                 val project = records.projects.findById(change.projectId) ?: return null
                 found(records, project, today, formatter, "${change.number} · ${change.title}", "change" to buildJsonObject {
@@ -97,6 +202,7 @@ internal class BuildingSubjects(private val mongo: MongoModule) {
         val effect = approvedEffect(records.changes.list(project.id))
         val manager = project.managerId?.let { records.employees.findById(it) }
         val openIssues = records.issues.list(project.id, listOf(IssueStatus.OPEN, IssueStatus.IN_PROGRESS))
+        val openTasks = records.tasks.forProject(project.id).filter { it.isOpen }
         return buildJsonObject {
             put("id", project.id.toHexString())
             put("number", project.number)
@@ -111,6 +217,8 @@ internal class BuildingSubjects(private val mongo: MongoModule) {
             manager?.let { put("managerName", it.name); put("managerPhone", it.phone) }
             put("openIssues", openIssues.size)
             put("openIssuesOverdue", openIssues.count { it.isOverdue(today) })
+            put("openTasks", openTasks.size)
+            put("openTasksOverdue", openTasks.count { it.isOverdue(today) })
             put("contract", formatter.formatCents(project.contractCents + effect.cents))
             put("contractCents", project.contractCents + effect.cents)
         }

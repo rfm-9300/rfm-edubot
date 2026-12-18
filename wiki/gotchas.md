@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-12-17
 ---
 
 # Cross-cutting gotchas
@@ -109,6 +109,13 @@ when any changes) failed and emptied part of `build/resources`. Syncing resource
 - **Gotcha:** `I18N.section('admin').suppliers`, a nested catalog object, returns the raw object, so a
   missing key reads as `undefined`. The `STR` / `SUB` section proxies return the key path instead. Use
   `obj[key] || fallback` on nested objects and `catalogTextOr` only on proxies.
+- **Gotcha:** a small local helper such as `const t = key => bt(`x.${key}`)` that drops `params` shows the
+  placeholder (`Replace the {n} activities?`) the day that path runs, and nothing else notices: write it
+  `(key, params) => bt(..., params)`. There is no test that every `{n}` is filled; check each titled
+  confirmation once in the browser.
+- **Gotcha:** `<input type="date">` fires `change` for every valid intermediate while a person types the year
+  (2, 20, 202, 2026), so code that takes the value on `change` (a list of dates, an auto-save) sees a day in the
+  year 2. Wait for a plausible year, or take the date on blur or Enter.
 
 ## Dragging and scrolling boxes in the dashboards (pointer capture, clipped boxes, hidden labels)
 
@@ -127,6 +134,13 @@ the page 5,600px tall that way (2026-11-19).
 ## The `hidden` attribute loses to `display` rules
 
 `.form__row { display: flex }` beat the `hidden` attribute, so forms showed fields meant to be hidden (the payment form's supplier and employee fields, the catalog form's booking-only fields; see [crm-directories.md](crm-directories.md)), and `.topbar__search`'s `display: flex` kept the backoffice search visible on pages that hide it ([dashboard-ui.md](dashboard-ui.md)). Any class that sets `display` outranks the user-agent `[hidden]` rule, so the stylesheet adds overrides (`.form__row[hidden], .form__grid[hidden]`, `.topbar__search[hidden]`, `.flow-menu__body[hidden]` for a folded Persona menu, whose `.panel__body` is also a `.form` grid, `.notice[hidden]` for the change approval page's error line, which showed as an empty band), and a new `display` rule on an element that gets hidden needs one too.
+
+## `.btn--ghost.btn--danger` is unreadable in the dark theme
+
+- `.btn--danger` sets the text colour for a filled red button (dark in the dark theme) and `.btn--ghost` takes the
+  fill away, so the pair is dark text on the page: a Delete inside a form looked absent until someone opened it in
+  the dark theme (the plan's activity form had it, found 2026-12-17 building tasks). A destructive action inside a
+  form is a plain `.btn--ghost`; `confirmDialog` defaults to `danger`, so the confirmation carries the red.
 
 ## Checking the UI locally
 

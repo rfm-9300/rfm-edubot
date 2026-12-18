@@ -85,6 +85,12 @@ internal data class ProjectDto(
     /** The time clock's work sites of the project. */
     val siteIds: List<String>,
     val phaseCount: Int,
+    /** Activities in the project's plan, which the activities tab shows before the plan itself is fetched. */
+    val activityCount: Int,
+    /** Tasks not done yet, meetings recorded and quality checks not signed off: the numbers on the project's tabs. */
+    val openTaskCount: Int,
+    val meetingCount: Int,
+    val openCheckCount: Int,
     val latePhases: Int,
     val openIssues: Int,
     val overdueIssues: Int,
@@ -120,7 +126,32 @@ internal data class ProjectCostsDto(
     val expectedMarginPct: Double?,
     val marginToDateEur: Double,
     val marginToDatePct: Double?,
+    /** What the work is expected to cost in all; null for a company without purchasing. */
+    val forecast: CostForecastDto?,
 )
+
+/** What is spent, what is committed with suppliers and what the team says is still to come, added up. */
+@Serializable
+internal data class CostForecastDto(
+    val spentEur: Double,
+    val committedEur: Double,
+    val committed: List<CommitmentDto>,
+    val budgetEur: Double?,
+    /** The budget less what is spent and committed (never below zero); zero without a budget. */
+    val suggestedRemainingEur: Double,
+    val remainingEur: Double,
+    /** Whether [remainingEur] is what the team typed, and not the suggestion. */
+    val remainingTyped: Boolean,
+    val finalCostEur: Double,
+    val finalMarginEur: Double,
+    val finalMarginPct: Double?,
+    /** Above (positive) or below the budget; null without one. */
+    val deviationEur: Double?,
+)
+
+/** One supplier's orders on the project against what they billed on it. */
+@Serializable
+internal data class CommitmentDto(val supplierId: String, val name: String, val orderedEur: Double, val billedEur: Double, val toComeEur: Double)
 
 @Serializable
 internal data class CostBillsDto(val totalEur: Double, val paidEur: Double, val toPayEur: Double, val byPayee: List<CostPayeeDto>, val payments: List<CostPaymentDto>)
@@ -191,6 +222,9 @@ internal data class PhotoDto(
     val projectId: String,
     val logId: String?,
     val issueId: String?,
+    /** The quality check it is evidence for, and the point of it when it is of one. */
+    val checkId: String?,
+    val checkItemId: String?,
     val phaseId: String?,
     val caption: String?,
     val day: String,
@@ -255,6 +289,10 @@ internal data class IssueDto(
     val supplierPhone: String?,
     val supplierLinkToken: String?,
     val dueDate: String?,
+    /** The quality check this issue is the follow-up of, while that check exists. */
+    val checkId: String?,
+    val checkNumber: String?,
+    val checkTitle: String?,
     val resolvedAt: String?,
     val closedAt: String?,
     val history: List<IssueEventDto>,
@@ -519,6 +557,8 @@ internal data class SupplierIssuesDto(
     val supplier: String,
     val today: String,
     val issues: List<SupplierIssueDto>,
+    /** The price requests addressed to them (procurement), with what they answered. */
+    val requests: List<SupplierRequestDto> = emptyList(),
 )
 
 @Serializable

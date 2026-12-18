@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-12-17
 ---
 
 # Clients, suppliers and employees
@@ -65,7 +65,8 @@ three. Decisions that matter later:
 
 - **History means** quotes, invoices, Serviços rows or bookings for a client, and payments for a
   supplier or employee (since `4f4b2cd` also an employee's registered or done services; with the time
-  clock, their clocked shifts, and since 2026-11-13 their planned shifts, the attendance record). A hard
+  clock, their clocked shifts, and since 2026-11-13 their planned shifts, the attendance record), and
+  since 2026-12-17 a supplier's documents ([building-purchasing](building-purchasing.md)). A hard
   delete would orphan them: invoice PDFs are rebuilt on every download
   and 404 without their client, and invoices must be kept anyway. `DELETE /crm/{kind}/{id}` answers
   `409 in_use` then; archive and restore are separate `POST …/archive|restore` calls

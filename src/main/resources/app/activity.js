@@ -10,7 +10,7 @@ const actOr = (key, fallback, params) => {
 };
 
 // Event types whose last word isn't the verb the row shows.
-const ACTIVITY_VERB_OF = { 'email.sent': 'emailed', 'instagram.comment.received': 'received', 'email.received': 'received', 'message.received': 'received' };
+const ACTIVITY_VERB_OF = { 'email.sent': 'emailed', 'instagram.comment.received': 'received', 'email.received': 'received', 'message.received': 'received', 'task.reopened': 'task_reopened' };
 // What the person filter offers besides the team, one entry per kind of actor.
 const ACTIVITY_KINDS = ['CLIENT', 'SUPPLIER', 'AGENT', 'BOT', 'SYSTEM', 'OPERATOR'];
 // The areas the log can be narrowed to, in the order of the nav; each shows when the company has it.
@@ -26,6 +26,7 @@ function activityVerb(item) {
   if (item.type === 'change_order.decided') return actT(`verbs.${f.to === 'REJECTED' ? 'rejected' : 'approved'}`);
   if (item.type === 'project.share_changed') return actOr(`verbs.share_${f.action}`, actT('verbs.other'));
   if (item.type === 'supplier.link_changed') return actOr(`verbs.link_${f.action}`, actT('verbs.other'));
+  if (item.type === 'project.schedule_changed') return actOr(`verbs.schedule_${f.action}`, actT('verbs.schedule_changed'));
   if (item.type === 'project.phases_changed' && f.phase) return actT('verbs.phase_progress', { phase: f.phase, pct: f.toPct ?? '' });
   if (tail === 'status_changed') return actT('verbs.status_changed', { status: recordStatusLabel(item.subjectType, f.to) || f.to || '' });
   return actOr(`verbs.${ACTIVITY_VERB_OF[item.type] || tail}`, actT('verbs.other'));

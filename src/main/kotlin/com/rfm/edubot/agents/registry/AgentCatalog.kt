@@ -1,10 +1,15 @@
 package com.rfm.edubot.agents.registry
 
 import com.rfm.edubot.bookings.model.BookingStatus
+import com.rfm.edubot.building.ProcurementRules
 import com.rfm.edubot.building.model.ChangeOrderStatus
+import com.rfm.edubot.building.model.CheckStatus
 import com.rfm.edubot.building.model.IssueStatus
 import com.rfm.edubot.building.model.MeasurementStatus
+import com.rfm.edubot.building.model.PackageStatus
 import com.rfm.edubot.building.model.ProjectStatus
+import com.rfm.edubot.building.model.SupplierDocumentState
+import com.rfm.edubot.building.model.TaskStatus
 import com.rfm.edubot.crm.model.InvoiceStatus
 import com.rfm.edubot.crm.model.PaymentStatus
 import com.rfm.edubot.crm.model.QuoteStatus
@@ -76,6 +81,11 @@ object AgentCatalog {
         SubjectTypes.BOOKING to BookingStatus.entries.map { it.name },
         SubjectTypes.PROJECT to ProjectStatus.entries.map { it.name },
         SubjectTypes.SITE_ISSUE to IssueStatus.entries.map { it.name },
+        SubjectTypes.PROJECT_TASK to TaskStatus.entries.map { it.name },
+        SubjectTypes.QUALITY_CHECK to CheckStatus.entries.map { it.name },
+        SubjectTypes.SUPPLIER_DOCUMENT to SupplierDocumentState.entries.map { it.name },
+        SubjectTypes.PURCHASE_PACKAGE to PackageStatus.entries.map { it.name },
+        SubjectTypes.PURCHASE_ORDER to ProcurementRules.ORDER_STATES,
         SubjectTypes.CHANGE_ORDER to ChangeOrderStatus.entries.map { it.name },
         SubjectTypes.MEASUREMENT to MeasurementStatus.entries.map { it.name },
     )
@@ -84,7 +94,8 @@ object AgentCatalog {
         val subjectTypes = listOf(
             SubjectTypes.CLIENT, SubjectTypes.QUOTE, SubjectTypes.INVOICE, SubjectTypes.PAYMENT, SubjectTypes.BOOKING,
             SubjectTypes.SERVICE, SubjectTypes.CONVERSATION, SubjectTypes.CONTACT, SubjectTypes.INSTAGRAM_COMMENT, SubjectTypes.EMAIL,
-            SubjectTypes.PROJECT, SubjectTypes.SITE_LOG, SubjectTypes.SITE_ISSUE, SubjectTypes.CHANGE_ORDER, SubjectTypes.MEASUREMENT,
+            SubjectTypes.PROJECT, SubjectTypes.SITE_LOG, SubjectTypes.SITE_ISSUE, SubjectTypes.PROJECT_TASK, SubjectTypes.QUALITY_CHECK, SubjectTypes.CHANGE_ORDER, SubjectTypes.MEASUREMENT,
+            SubjectTypes.SUPPLIER_DOCUMENT, SubjectTypes.PURCHASE_PACKAGE, SubjectTypes.PURCHASE_ORDER,
         )
         return AgentCatalogDto(
             triggers = registry.triggers.map { trigger ->

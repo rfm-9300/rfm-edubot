@@ -20,6 +20,11 @@ import com.rfm.edubot.agents.store.AgentSettingsRepository
 import com.rfm.edubot.agents.store.OutboundLogRepository
 import com.rfm.edubot.bookings.BookingCatalogMigration
 import com.rfm.edubot.building.ProjectHealthWatch
+import com.rfm.edubot.building.PurchaseDeadlineWatch
+import com.rfm.edubot.building.PurchaseOrderWatch
+import com.rfm.edubot.building.ScheduleWatch
+import com.rfm.edubot.building.SupplierDocumentWatch
+import com.rfm.edubot.building.TaskWatch
 import com.rfm.edubot.config.AppConfig
 import com.rfm.edubot.config.PlatformSettingsRepository
 import com.rfm.edubot.config.PlatformSettingsService
@@ -241,6 +246,11 @@ private fun Application.bootstrapModule(runtimeConfig: RuntimeConfig, mongoModul
     AttendanceWatch(mongoModule, tenantRepository, NotificationRepository(mongoModule)).job(SchedulerLease(mongoModule))
         .start(pipelineScope, initialDelay = 90.seconds)
     ProjectHealthWatch(mongoModule, tenantRepository).job(SchedulerLease(mongoModule)).start(pipelineScope, initialDelay = 4.minutes)
+    ScheduleWatch(mongoModule, tenantRepository).job(SchedulerLease(mongoModule)).start(pipelineScope, initialDelay = 5.minutes)
+    TaskWatch(mongoModule, tenantRepository).job(SchedulerLease(mongoModule)).start(pipelineScope, initialDelay = 6.minutes)
+    SupplierDocumentWatch(mongoModule, tenantRepository).job(SchedulerLease(mongoModule)).start(pipelineScope, initialDelay = 7.minutes)
+    PurchaseOrderWatch(mongoModule, tenantRepository).job(SchedulerLease(mongoModule)).start(pipelineScope, initialDelay = 8.minutes)
+    PurchaseDeadlineWatch(mongoModule, tenantRepository).job(SchedulerLease(mongoModule)).start(pipelineScope, initialDelay = 9.minutes)
     if (appConfig.google.inboxEnabled) {
         GmailSyncWorker(google, EmailMessageRepository(mongoModule), DomainEventLog(mongoModule), mongoModule, tenants = { tenantRepository.findById(it) })
             .job(SchedulerLease(mongoModule), appConfig.google.syncSeconds.seconds)

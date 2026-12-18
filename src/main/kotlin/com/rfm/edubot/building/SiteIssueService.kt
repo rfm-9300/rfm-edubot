@@ -1,5 +1,6 @@
 package com.rfm.edubot.building
 
+import com.rfm.edubot.building.model.CheckRef
 import com.rfm.edubot.building.model.DecidedVia
 import com.rfm.edubot.building.model.IssueEvent
 import com.rfm.edubot.building.model.IssueKind
@@ -20,10 +21,11 @@ import org.bson.types.ObjectId
  * supplier an issue is assigned to can start it or say it is fixed from their link; closing it stays with the team.
  */
 class SiteIssueService(private val records: BuildingRecords) {
-    suspend fun create(projectId: ObjectId?, draft: IssueDraft, stamp: Stamp): Outcome<SiteIssue> {
+    /** [from] says which point of a quality check it is the non-conformity of, when it is one. */
+    suspend fun create(projectId: ObjectId?, draft: IssueDraft, stamp: Stamp, from: CheckRef? = null): Outcome<SiteIssue> {
         val project = projectId?.let { records.projects.findById(it) } ?: return invalid("project_not_found")
         val base = SiteIssue(
-            tenantId = records.tenantId, projectId = project.id, number = "", title = "",
+            tenantId = records.tenantId, projectId = project.id, number = "", title = "", checkId = from?.checkId, checkItemId = from?.itemId,
             createdBy = stamp.who, createdAt = stamp.now, updatedAt = stamp.now,
         )
         val issue = issueFrom(draft, base, project).orElse { return it.refused() }

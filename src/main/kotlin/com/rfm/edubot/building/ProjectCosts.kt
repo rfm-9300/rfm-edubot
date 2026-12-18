@@ -28,6 +28,8 @@ data class ProjectCosts(
     val bills: Bills?,
     val labour: Labour?,
     val costBudgetCents: Long?,
+    /** What it is expected to cost in all; null for a company with no purchasing to commit money through. */
+    val forecast: CostForecast? = null,
 ) {
     /** Hours without a labour rate cost nothing here: the rate is what prices them. */
     val totalCostCents: Long get() = (bills?.totalCents ?: 0) + (labour?.costCents ?: 0)
@@ -52,20 +54,32 @@ data class ProjectCosts(
 
 /** A project's [ProjectCosts]; a shift still open counts up to now. */
 class ProjectCostsService(private val records: BuildingRecords, private val clock: () -> Instant = SystemClock::now) {
-    /** [withBills] and [withHours] say whether the company has payments and the time clock; null for no such project. */
-    suspend fun costs(projectId: ObjectId, withBills: Boolean, withHours: Boolean): ProjectCosts? {
+    /**
+     * [withBills], [withHours] and [withOrders] say whether the company has payments, the time clock and purchasing (the
+     * forecast needs that last to know what is committed); null for no such project.
+     */
+    suspend fun costs(projectId: ObjectId, withBills: Boolean, withHours: Boolean, withOrders: Boolean = false): ProjectCosts? {
         val project = records.projects.findById(projectId) ?: return null
         val effect = approvedEffect(records.changes.list(project.id))
         val measured = records.measurements.list(project.id).filter { it.status != MeasurementStatus.DRAFT }.maxByOrNull { it.number }
         val invoices = records.invoices.forProject(project.id).filter { it.status != InvoiceStatus.CANCELLED }
-        return ProjectCosts(
+        val bills = if (withBills) bills(project.id) else null
+        val labour = if (withHours) labour(project) else null
+        val costs = ProjectCosts(
             currentContractCents = project.contractCents + effect.cents,
             measuredCents = measured?.toDateCents ?: 0,
             invoicedCents = invoices.sumOf { it.totalCents },
             receivedCents = invoices.sumOf { it.paidCents },
-            bills = if (withBills) bills(project.id) else null,
-            labour = if (withHours) labour(project) else null,
+            bills = bills,
+            labour = labour,
             costBudgetCents = project.costBudgetCents,
+        )
+        if (!withOrders) return costs
+        // A payee row is a supplier and an employee together; a supplier's bills are the sum of their rows.
+        val billed = bills?.byPayee.orEmpty().mapNotNull { payee -> payee.supplierId?.let { it to payee.totalCents } }
+            .groupBy({ it.first }, { it.second }).mapValues { it.value.sum() }
+        return costs.copy(
+            forecast = CostForecast.of(costs.totalCostCents, records.purchaseOrders.forProject(project.id), billed, project.costBudgetCents, project.remainingCostCents, costs.currentContractCents),
         )
     }
 

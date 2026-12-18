@@ -48,6 +48,10 @@ internal suspend fun BuildingRecords.projectDtos(list: List<Project>, today: Loc
     val measurementsByProject = measurements.forProjects(ids).groupBy { it.projectId }
     val lastDays = logs.lastDays(ids)
     val photoCounts = photos.counts(ids)
+    val activityCounts = schedules.activityCounts(ids)
+    val openTaskCounts = tasks.openCounts(ids)
+    val meetingCounts = meetings.counts(ids)
+    val openCheckCounts = qualityChecks.openCounts(ids)
     val releaseInvoices = if (detail) invoices.findByIds(list.flatMap { p -> p.retentionReleases.mapNotNull { it.invoiceId } }) else emptyMap()
     return list.map { project ->
         val projectChanges = changesByProject[project.id].orEmpty()
@@ -101,6 +105,10 @@ internal suspend fun BuildingRecords.projectDtos(list: List<Project>, today: Loc
             laborRateEur = project.laborRateCents?.let(::eur),
             siteIds = project.siteIds.map { it.toHexString() },
             phaseCount = project.phases.size,
+            activityCount = activityCounts[project.id] ?: 0,
+            openTaskCount = openTaskCounts[project.id] ?: 0,
+            meetingCount = meetingCounts[project.id] ?: 0,
+            openCheckCount = openCheckCounts[project.id] ?: 0,
             latePhases = phaseStates.count { it.second == PhaseState.LATE },
             openIssues = issuesOpen.size,
             overdueIssues = issuesOpen.count { it.isOverdue(today) },
@@ -149,6 +157,8 @@ internal fun SitePhoto.dto() = PhotoDto(
     projectId = projectId.toHexString(),
     logId = logId?.toHexString(),
     issueId = issueId?.toHexString(),
+    checkId = checkId?.toHexString(),
+    checkItemId = checkItemId,
     phaseId = phaseId,
     caption = caption,
     day = day.toString(),
@@ -198,8 +208,10 @@ internal suspend fun BuildingRecords.issueDtos(list: List<SiteIssue>, today: Loc
     val vendorsById = suppliers.findByIds(list.mapNotNull { it.supplierId })
     val vendors = vendorsById.mapValues { it.value.name }
     val links = if (withPhotos) supplierLinks.forSuppliers(list.mapNotNull { it.supplierId }) else emptyMap()
+    val origins = qualityChecks.byIds(list.mapNotNull { it.checkId })
     return list.map { issue ->
         val project = projectsById[issue.projectId]
+        val origin = issue.checkId?.let { origins[it] }
         IssueDto(
             id = issue.id.toHexString(),
             number = issue.number,
@@ -221,6 +233,9 @@ internal suspend fun BuildingRecords.issueDtos(list: List<SiteIssue>, today: Loc
             supplierPhone = issue.supplierId?.takeIf { withPhotos }?.let { vendorsById[it]?.phone },
             supplierLinkToken = issue.supplierId?.let { links[it]?.token },
             dueDate = issue.dueDate?.toString(),
+            checkId = origin?.id?.toHexString(),
+            checkNumber = origin?.number,
+            checkTitle = origin?.title,
             resolvedAt = issue.resolvedAt?.toString(),
             closedAt = issue.closedAt?.toString(),
             history = issue.history.map { IssueEventDto(it.at.toString(), it.by, it.from?.name, it.to.name, it.note, it.via?.name, it.proof?.ip, it.proof?.userAgent) },
@@ -500,6 +515,22 @@ internal suspend fun BuildingRecords.costsDto(costs: ProjectCosts): ProjectCosts
         expectedMarginPct = share(costs.expectedMarginCents, costs.currentContractCents),
         marginToDateEur = eur(costs.marginToDateCents),
         marginToDatePct = share(costs.marginToDateCents, costs.measuredCents),
+        forecast = costs.forecast?.let { f ->
+            val names = suppliers.findByIds(f.committed.map { it.supplierId }).mapValues { it.value.name }
+            CostForecastDto(
+                spentEur = eur(f.spentCents),
+                committedEur = eur(f.committedCents),
+                committed = f.committed.map { CommitmentDto(it.supplierId.toHexString(), names[it.supplierId].orEmpty(), eur(it.orderedCents), eur(it.billedCents), eur(it.toComeCents)) },
+                budgetEur = f.budgetCents?.let(::eur),
+                suggestedRemainingEur = eur(f.suggestedRemainingCents),
+                remainingEur = eur(f.remainingCents),
+                remainingTyped = f.typedRemainingCents != null,
+                finalCostEur = eur(f.finalCostCents),
+                finalMarginEur = eur(f.finalMarginCents),
+                finalMarginPct = share(f.finalMarginCents, f.currentContractCents),
+                deviationEur = f.deviationCents?.let(::eur),
+            )
+        },
     )
 }
 
@@ -521,6 +552,7 @@ internal suspend fun BuildingRecords.supplierIssuesDto(supplier: Supplier, tenan
         locale = tenant.locale,
         supplier = supplier.name,
         today = today.toString(),
+        requests = supplierRequestsDto(supplier, today, since),
         issues = list.mapNotNull { issue ->
             val project = projectsById[issue.projectId] ?: return@mapNotNull null
             SupplierIssueDto(
