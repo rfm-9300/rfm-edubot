@@ -124,7 +124,7 @@ async function setActive(tab) {
   if (tab !== 'conversations') stopInboxPolling();
   if (tab !== 'email') window.EmailUI?.stop();
   state.active = tab;
-  location.hash = tab;
+  setViewHash(tab);
   $('#search').value = '';
   state.search = '';
   state.filterQuoteStatus = '';
@@ -602,6 +602,7 @@ function wireSidebarToggle() {
 // `relayed`: this is a consent popup that already passed its outcome on and couldn't close.
 async function init(relayed = false) {
   if (!relayed && handleOAuthPopup()) return;
+  initDrawerHistory();
   window.AgentsUI?.init(agentsDeps());
   window.TimesheetsUI?.init(timesheetsDeps());
   window.AssistantUI?.init(assistantDeps());
@@ -646,6 +647,9 @@ async function init(relayed = false) {
   // #tab URL. Without this listener the URL bar updates but the visible tab silently doesn't.
   window.addEventListener('hashchange', () => {
     if (!token) return;
+    // The drawers' own walk through the history (drawer.js) passes through entries that are not views to show; where it
+    // lands, the address is read again.
+    if (drawerHist.popping) return;
     const tab = (location.hash || '').replace('#', '') || 'overview';
     if (tab === state.active) return;
     setActive(tab);

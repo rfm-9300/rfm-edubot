@@ -1,7 +1,8 @@
 /* The drawer every form and record opens in (#drawer): focus kept inside while open and given back on
    close, Escape, and the trail of drawers opened from one another that gives the head its way back.
    Settings → Appearance can have a feature's records and forms open as a page instead of at the side: the
-   same drawer, laid over the page area with the menu and the top bar left usable (wiki/dashboard-ui.md). */
+   same drawer, laid over the page area with the menu and the top bar left usable (wiki/dashboard-ui.md). The browser's
+   Back button steps back through the trail and closes the drawer: see "The browser's Back button" at the end. */
 
 // Drawer content rendered after openDrawer() needs its own close buttons wired.
 function bindDrawerClose(body) {
@@ -63,6 +64,8 @@ let drawerGen = 0;
 // Escape) clears the stack and goes back to the page.
 let drawerTrail = [];
 const trailTop = () => drawerTrail[drawerTrail.length - 1] || null;
+// What a trail entry is called where it is a way back. `sub` says which part of the record it lands on (a project's tab).
+const trailLabel = t => (t.sub ? `${t.label} · ${t.sub}` : t.label);
 function openFrom(back, open) {
   if (back) drawerTrail.push(back);
   open();
@@ -91,8 +94,11 @@ function closeDrawer(opts = {}) {
     // The caller may open another drawer right after closing this one; only come back if it didn't.
     const gen = drawerGen;
     setTimeout(() => { if (drawerGen === gen && $('#drawer')?.hidden) back.open(); }, 0);
+    // Asked for after the timer above, so the check runs once the opener has had its turn.
+    settleDrawerHistory();
     return;
   }
+  settleDrawerHistory();
   const prev = drawerPrevFocus;
   drawerPrevFocus = null;
   if (opts.restoreFocus !== false && prev && typeof prev.focus === 'function') prev.focus();
@@ -104,7 +110,7 @@ function closeDrawer(opts = {}) {
 function renderDrawerCrumbs(el, text) {
   // A record redraws its eyebrow once it has loaded; a link the keyboard is on must not vanish from under it.
   const focused = el.contains(document.activeElement) ? document.activeElement.dataset.crumb : undefined;
-  const ancestors = [labels[state.active] || STR.dashboardWord, ...drawerTrail.map(t => t.label)];
+  const ancestors = [labels[state.active] || STR.dashboardWord, ...drawerTrail.map(trailLabel)];
   const link = (label, i) => `<li><button class="drawer__crumb${i === 0 ? ' drawer__crumb--back' : ''}" type="button" data-crumb="${i}" title="${escapeHTML(label)}" aria-label="${escapeHTML(STR.clientBackAria({ name: label }))}">${escapeHTML(label)}</button></li>`;
   el.innerHTML = `<nav aria-label="${escapeHTML(STR.drawerCrumbsAria)}"><ol class="drawer__crumbs">${ancestors.map(link).join('')}${text ? `<li aria-current="page">${escapeHTML(text)}</li>` : ''}</ol></nav>`;
   $$('[data-crumb]', el).forEach(b => b.addEventListener('click', () => {
@@ -118,14 +124,43 @@ function renderDrawerCrumbs(el, text) {
   if (focused !== undefined) $(`[data-crumb="${focused}"]`, el)?.focus();
 }
 
+// Full page: one clear step back, an arrow beside the title. It goes to the record this page was opened from (the
+// project's Issues tab, say), or to the list when it was opened from the list. The breadcrumb above can go further
+// back, but it is small and says where you are; this says where one step goes. It is kept between redraws of the
+// eyebrow, so the keyboard stays on it.
+function renderDrawerUp(page) {
+  const head = $('#drawer .drawer__head');
+  let up = $('.drawer__up', head);
+  if (!page) { up?.remove(); return; }
+  if (!up) {
+    up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'iconbtn drawer__up';
+    up.textContent = '←';
+    up.addEventListener('click', () => {
+      const back = trailTop();
+      if (!back) return closeDrawer({ dismissed: true });
+      drawerTrail.pop();
+      back.open();
+    });
+    head.prepend(up);
+  }
+  const name = trailTop() ? trailLabel(trailTop()) : (labels[state.active] || STR.dashboardWord);
+  const text = STR.clientBackAria({ name });
+  up.title = text;
+  up.setAttribute('aria-label', text);
+}
+
 function renderDrawerEyebrow(text) {
   const el = $('#drawer .drawer__eyebrow');
   if (!el) return;
   // The class is set before the drawer is shown, and records redraw their eyebrow once loaded, so ask the class, not `hidden`.
-  if ($('#drawer').classList.contains('drawer--page')) return renderDrawerCrumbs(el, text);
+  const page = $('#drawer').classList.contains('drawer--page');
+  renderDrawerUp(page);
+  if (page) return renderDrawerCrumbs(el, text);
   const back = trailTop();
   if (!back) { el.textContent = text || STR.dashboardWord; return; }
-  el.innerHTML = `<button class="drawer__back" type="button" aria-label="${escapeHTML(STR.clientBackAria({ name: back.label }))}">${escapeHTML(back.label)}</button>`;
+  el.innerHTML = `<button class="drawer__back" type="button" aria-label="${escapeHTML(STR.clientBackAria({ name: trailLabel(back) }))}">${escapeHTML(trailLabel(back))}</button>`;
   $('.drawer__back', el).addEventListener('click', () => { drawerTrail.pop(); back.open(); });
 }
 
@@ -174,5 +209,138 @@ function openDrawer(title, body, wide = false, opts = {}) {
     // Without scrolling: a record whose first button sits in its footer would otherwise open scrolled to the bottom.
     (preferred || drawerFocusables(panel)[0])?.focus({ preventScroll: true });
   });
+  settleDrawerHistory();
   return drawerGen;
+}
+
+// ── The browser's Back button ─────────────────────────────────────────────────────────────────────────────────────
+// While drawers are open the history holds one entry for each of them, on top of the entry they opened over, so Back
+// steps back through the trail (the record a drawer was opened from) and, from the first drawer, closes it, instead of
+// leaving for the view before. A record has no address of its own, so the entries carry the page's own URL and are
+// told apart by their state:
+//   { drawerBase: id }               the entry the first drawer opened over (level 0)
+//   { drawerMarker: id, level: n }   the entry of the nth drawer of the trail (level n); the current one while it shows
+// `id` is new each time a drawer opens over a view, so an entry left behind (a reload, Forward after Back closed its
+// drawer) is never taken for a live one.
+//
+// Three rules come from the browser, and each cost a bug:
+//  1. history.back() and go() are asynchronous, and a drawer is often closed and opened again in one go
+//     (`closeDrawer(); openDrawer(…)`), so opening and closing never touch the history themselves: they ask for a
+//     check (settleDrawerHistory), which runs after the tick, compares the drawers on screen with the entry the browser
+//     is on and brings the history in line. Taking entries off waits a moment more (DRAWER_HISTORY_GRACE), so a drawer
+//     closed and opened again after a short await doesn't make the browser travel back and forth.
+//  2. Entries are added only on the click that opens a drawer. Chrome's history manipulation intervention marks an
+//     entry skippable when the page adds it without a user action, and the Back button then jumps over every entry of
+//     the page, leaving the app. A Back or Forward, ours too, cancels the user action for that purpose until the next
+//     click, so nothing here may add an entry after travelling: going back only walks down the stack and reopens the
+//     trail's drawer, and to swallow a Back (a confirmation is open) it goes forward again instead of pushing.
+//  3. popstate also fires for a change of #view, so an entry counts only if its state names this drawer's id.
+const DRAWER_HISTORY_GRACE = 300;
+const drawerHist = { sid: '', seq: 0, popping: false, popTimer: 0, timer: 0, then: null };
+const drawerIsOpen = () => { const root = $('#drawer'); return !!root && !root.hidden; };
+// How deep the entry the browser is on is: 0 for the one the drawers opened over, n for the nth drawer's, -1 for any other.
+const drawerHistLevel = (s = history.state) => {
+  if (!drawerHist.sid || !s) return -1;
+  if (s.drawerBase === drawerHist.sid) return 0;
+  return s.drawerMarker === drawerHist.sid ? s.level : -1;
+};
+// How deep it should be: one for each drawer of the trail, and the one on screen.
+const drawerWantLevel = () => (drawerIsOpen() ? drawerTrail.length + 1 : 0);
+
+// Our own traversal: until the browser has landed the history can't be read or added to. A timer covers one that never
+// reports back. (go(0) would reload the page.)
+function drawerHistoryGo(delta) {
+  if (!delta) return;
+  drawerHist.popping = true;
+  clearTimeout(drawerHist.popTimer);
+  drawerHist.popTimer = setTimeout(drawerHistoryLanded, 500);
+  history.go(delta);
+}
+function drawerHistoryLanded() {
+  drawerHist.popping = false;
+  clearTimeout(drawerHist.popTimer);
+  const then = drawerHist.then;
+  drawerHist.then = null;
+  if (then) then();
+  settleDrawerHistory();
+}
+
+function reconcileDrawerHistory(settled) {
+  drawerHist.timer = 0;
+  if (drawerHist.popping) return; // the landing asks again
+  const want = drawerWantLevel();
+  if (!want && !drawerHist.sid) return;
+  if (want && drawerHistLevel() < 0) {
+    // The first drawer over this view: its entry is marked, and the drawers' entries go above it.
+    drawerHist.sid = `${Date.now().toString(36)}${++drawerHist.seq}`;
+    history.replaceState({ drawerBase: drawerHist.sid }, '');
+  }
+  const at = drawerHistLevel();
+  if (at < 0) { drawerHist.sid = ''; return; } // the browser moved on from the drawers' entries, and none is open
+  if (at < want) {
+    for (let level = at + 1; level <= want; level++) history.pushState({ drawerMarker: drawerHist.sid, level }, '');
+    return;
+  }
+  if (at === want) { if (!want) drawerHist.sid = ''; return; }
+  if (!settled) { drawerHist.timer = setTimeout(() => reconcileDrawerHistory(true), DRAWER_HISTORY_GRACE); return; }
+  if (!want) drawerHist.sid = '';
+  drawerHistoryGo(want - at);
+}
+function settleDrawerHistory() {
+  clearTimeout(drawerHist.timer);
+  drawerHist.timer = setTimeout(reconcileDrawerHistory, 0);
+}
+
+// Back was pressed with `have` drawers showing: the browser is now on the entry of level `at`, below it.
+function backFromDrawer(at, have) {
+  // Something above the drawer takes the Back first: a confirmation (it has no Escape either) or the phone menu.
+  if ($('#confirm')?.hidden === false) return drawerHistoryGo(have - at);
+  if (document.body.classList.contains('nav-open')) { $('#nav-scrim')?.click(); return drawerHistoryGo(have - at); }
+  if (!at) return closeDrawer({ dismissed: true });
+  // The drawer of level `at` is the opener the trail kept at position `at - 1`; what was opened from it goes with the others.
+  const back = drawerTrail[at - 1];
+  drawerTrail = drawerTrail.slice(0, at - 1);
+  back.open();
+}
+
+function onDrawerPopState() {
+  const own = drawerHist.popping; // the landing of our own traversal
+  if (own) drawerHistoryLanded();
+  const s = history.state || {}; // read after landing: what it ran may have replaced the entry
+  const at = drawerHistLevel(s);
+  if (at < 0) {
+    // A marker left behind (Forward after Back closed its drawer, a view change that left one under it): nothing to show, step over it.
+    if (s.drawerMarker) return drawerHistoryGo(-1);
+    // Any other entry: Back or Forward left the drawers' entries, so the drawers go.
+    if (drawerHist.sid && !own) { drawerHist.sid = ''; if (drawerIsOpen()) closeDrawer({ dismissed: true, restoreFocus: false }); }
+    return;
+  }
+  if (own) return;
+  const have = drawerWantLevel();
+  if (at < have) backFromDrawer(at, have);
+  else if (at > have) drawerHistoryGo(have - at); // Forward onto a drawer that is gone: back to where the drawers are
+  else settleDrawerHistory();
+}
+
+// A view change (a menu link) while a drawer's entry is the current one takes that entry's place, so the history keeps no
+// entry for drawers that are gone: from the drawers' first level it replaces it, from deeper it walks down to the first
+// level and replaces that; landing on the view already shown just walks down to the entry the drawers opened over.
+function setViewHash(tab) {
+  const here = (location.hash || '').replace('#', '');
+  // Mid-walk the address is a stop on the way, not where it will be: write the view's once the walk has landed. Unless
+  // the address already is the view's, which is the app following the address (a hashchange), not asking to change it.
+  if (drawerHist.popping) { if (here !== tab) drawerHist.then = () => setViewHash(tab); return; }
+  const at = drawerHistLevel();
+  if (at < 1) { location.hash = tab; return; }
+  drawerHist.sid = '';
+  if (here === tab) return drawerHistoryGo(-at);
+  if (at > 1) { drawerHist.then = () => location.replace(`#${tab}`); drawerHistoryGo(1 - at); return; }
+  location.replace(`#${tab}`);
+}
+
+// Called once from app.js init().
+function initDrawerHistory() {
+  // A reload keeps the state of the entry it happened on: a marker whose drawer is gone.
+  if (history.state?.drawerMarker) history.replaceState(null, '');
+  window.addEventListener('popstate', onDrawerPopState);
 }

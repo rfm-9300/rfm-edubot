@@ -174,7 +174,8 @@ function projectSelectHtml(id, selectedId = '', required = true) {
 function projectFilterHtml(selectedId, attr) {
   return `<select class="sel" ${attr} aria-label="${escapeHTML(BLD.filterProject)}"><option value="">${escapeHTML(BLD.allProjects)}</option>${projectChoices(selectedId)}</select>`;
 }
-const projectTrailEntry = (project, tab) => ({ key: `project:${project.id}`, label: project.number || project.name, open: () => openProjectDrawer(project.id, tab) });
+// `sub` is the tab the way back lands on, so a page opened from the Issues tab says it goes back to "OB-001 · Issues".
+const projectTrailEntry = (project, tab) => ({ key: `project:${project.id}`, label: project.number || project.name, sub: projectTabLabel(tab), open: () => openProjectDrawer(project.id, tab) });
 
 // ── Photos ──────────────────────────────────────────────────────────────────────────────────────
 

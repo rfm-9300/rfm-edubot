@@ -1683,7 +1683,7 @@ window.__I18N_CATALOGS['en'] = {
         noDiary: 'No site diary lately', lastDiary: 'Last one {when}', noDiaryYet: 'No entry yet',
         retention: 'Retention to give back', retentionDetail: 'The project is finished: invoice it to the client',
       },
-      tab: { schedule: 'Schedule', activities: 'Activities', tasks: 'Tasks', meetings: 'Meetings', photos: 'Photos', contract: 'Contract', costs: 'Costs', reports: 'Client updates' },
+      tab: { schedule: 'Schedule', activities: 'Activities', tasks: 'Tasks', meetings: 'Meetings', photos: 'Photos', contract: 'Contract', costs: 'Costs', reports: 'Client updates', sectionsAria: 'Project sections', group: { plan: 'Planning', site: 'Site progress', quality: 'Quality & handover', money: 'Contract & costs' } },
       task: {
         title: 'Tasks',
         retry: 'Try again',

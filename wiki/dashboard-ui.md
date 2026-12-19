@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-12-19
 ---
 
 # Dashboard UI decisions
@@ -419,8 +419,9 @@ feature. Settings → Appearance → **Opening records** has two cards, *Side pa
 
 - **One drawer, two presentations; no router.** Full page is the same `#drawer`, laid over the page area,
   so the trail, Escape, focus handling, the `gen` guards that redraw a record in place and all ~100 call
-  sites keep working. A real route per record would have needed per-feature routing and history; it was
-  not built, so the browser's Back button does nothing for a page-style drawer, as for a side one.
+  sites keep working. A real route per record would have needed per-feature routing; it was not built.
+  The browser's Back button follows the drawers' trail instead (see "A project's tabs in groups, and one
+  clear way back").
 - **The choice is per browser**, in `localStorage` (`ui:drawerMode`: `side` | `page`), like the theme and
   the folded menu. It is not a company or account setting: there is no backend for it.
 - **How it is laid out** (`drawer.js`, `.drawer--page` in the compact shell's block of `style.css`): the
@@ -471,3 +472,52 @@ feature. Settings → Appearance → **Opening records** has two cards, *Side pa
 - Checked in headless Chrome against the real files and a stub API: 1440, 1920, 820 and 400px, folded and
   open menu, light and dark, record → form → Escape, menu link, search, trail, quick dialog, and the
   account panel over an open page.
+
+## A project's tabs in groups, and one clear way back (2026-12-19)
+
+Rodrigo found the project record hard to move in: its 17 tabs were one row that scrolled sideways (a trackpad was the only way to
+reach the last ones), and from an issue opened out of the Issues tab, the way back to that tab was unclear. Decisions:
+
+- **Two rows of tabs, never a scrolling strip.** `PROJECT_TAB_GROUPS` (`projects.js`) names five groups: Planning (Schedule,
+  Activities, Tasks, Meetings), Site progress (Site diary, Photos, Client updates), Quality & handover (Issues, Quality, Snag lists,
+  Handover), Contract & costs (Purchasing, Changes, Measurements, Costs, Contract) and History. The first row is the groups
+  (`.chip-tabs--groups`, underlined; strings `app.building.tab.group.*`), the second the tabs of the open group
+  (`.chip-tabs--sub`, soft pills). Both wrap on a phone. A group left with one tab (a module is off; History) is drawn as that tab, with
+  no second row. A group opens on its first tab; the tab ids, `data-record-tab` and `openProjectDrawer(id, tab)` are unchanged, so
+  every link into a tab (quotes, measurements, payments…) still works. The old `keepTabInView` went with the scrolling.
+  `PROJECT_TABS` holds each tab's label, module gate and count, and `projectTabLabel(id)` serves the trail below.
+- **A way back that says where it lands.** A trail entry may carry `sub`: `projectTrailEntry(project, tab)` sets it to the tab's
+  label, so a page opened from the Issues tab reads `OB-001 · Issues` in the breadcrumb and in the side panel's `← …` link
+  (`trailLabel()` in `drawer.js`), not a bare `OB-001`.
+- **In a page, an arrow beside the title** (`.drawer__up`, `renderDrawerUp()`): one step back, to the record the page was opened from
+  (its tab and fresh data), or to the list when it was opened from the list; its tooltip and `aria-label` name the target. The
+  breadcrumb stays for orientation and for jumping further back. It is made by script and updated in place, so a redraw of the
+  eyebrow keeps the keyboard where it was; side mode has its `←` link and no arrow. × and Escape still leave to the list and clear the
+  trail.
+- **The browser's Back button steps through the drawers** (the last section of `drawer.js`). A record has no address, so the
+  history holds one entry per open drawer instead of a route, all with the page's own URL and told apart by `history.state`:
+  `{ drawerBase: id }` is the entry the first drawer opened over (level 0) and `{ drawerMarker: id, level: n }` the nth
+  drawer's. Back from level n reopens the trail's record n - 1 (its tab, fresh data, no new entry); from the first drawer it
+  closes it and shows the list. The ← arrow, a breadcrumb, ×, Escape and a menu link keep the history in step by walking it
+  (`history.go(-n)`). A confirmation or the phone menu that is open takes the Back first (the page goes forward again to stay
+  where it was). Forward onto an entry whose drawers are gone steps back over it; a reload starts clean. In a menu link (`setViewHash`)
+  the first drawer's entry is replaced by the view's, so the history keeps no entry for drawers that are gone.
+- **Why it is built this way** (each cost a bug; the gotchas are for anyone touching it):
+  1. `history.back()` and `go()` are asynchronous, and a drawer is often closed and opened again in one go (`closeDrawer();
+     openDrawer(…)`), so opening and closing never touch the history themselves: they ask for a check
+     (`settleDrawerHistory`) that runs after the tick and brings the history in line with the drawers on screen. Taking entries
+     off waits `DRAWER_HISTORY_GRACE`, so a drawer closed and reopened after a short await doesn't make the browser travel.
+  2. **Add entries only on the click that opens a drawer.** Chrome's history manipulation intervention marks an entry skippable
+     when the page adds another without a user action, and after a Back or Forward (ours too) the earlier action no longer
+     counts. An entry pushed from a `popstate` handler made the Back button jump over the whole page's entries and leave the
+     app. So going back only walks down the stack and reopens the trail's drawer, and a swallowed Back goes forward again
+     instead of pushing a marker back. `history.back()` and `go()` are not subject to the intervention, only the browser's own button.
+  3. `popstate` also fires for a change of `#view` (and `hashchange` follows it): an entry counts as a drawer's only if its state
+     names the live id. An id is new each time a drawer opens over a view, so a stale entry (a reload, Forward after the drawers
+     closed) is never taken for a live one. While the drawers' own walk is on (`drawerHist.popping`) `app.js` ignores `hashchange`
+     and `setViewHash` doesn't queue a hash the address already has, or the stop on a dead entry would push its own address.
+  4. After a reload the entries under the page belong to the old document, so a Back to one is a full load, as it already was for the
+     view hashes; a marker found on load is only neutralised, not walked down from.
+- Checked in Chrome with real clicks and the browser's Back and Forward (not only `history.back()`): list → record → issue →
+  Back ×3, 3 levels deep, the arrow, a breadcrumb, ×, Escape, a menu link to another view and to the same one, an open
+  confirmation, the phone menu, and a reload with a drawer open.

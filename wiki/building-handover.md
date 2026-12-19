@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Building: handover records and the final dossier
@@ -144,8 +144,9 @@ and adds the tab after Snag lists. The classes and the one colour exception (the
 
 ## Gotchas found building it
 
-- The project record's **tab strip scrolls sideways** (up to 17 tabs) and a render put it back at the start, which clipped the open tab and
-  its count. `keepTabInView` in `projects.js` scrolls it to the open tab after every render.
+- The project record's tabs (up to 17) were **one strip that scrolled sideways**, reachable only by a trackpad, and a render put it back at
+  the start. They are now grouped in two rows that wrap (`PROJECT_TAB_GROUPS` in `projects.js`; [dashboard-ui.md](dashboard-ui.md)),
+  so nothing scrolls and `keepTabInView` is gone. A new tab goes in a group there, and needs a `PROJECT_TABS` entry for its label and count.
 - A new drawer **kept the scroll offset** of the one before it (the drawer's body is one element), so a long record opened part-way down.
   `openDrawer` now resets it and takes focus with `preventScroll`.
 - Multiple category tables one under another size their columns independently: `bldPanel`'s `tableClass` and `.tbl--dossier`

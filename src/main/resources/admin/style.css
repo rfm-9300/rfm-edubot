@@ -811,6 +811,9 @@ html[data-theme="dark"] .drawer__panel { border-left: 1px solid var(--line); }
   padding: 22px 26px 16px; border-bottom: 1px solid var(--line-soft); background: var(--surface);
   border-radius: 24px 0 0 0;
 }
+.drawer__head > div { flex: 1 1 auto; min-width: 0; }
+/* Full page: the arrow before the title, one step back (drawer.js renderDrawerUp). */
+.drawer__up { flex: none; align-self: center; margin-left: -6px; }
 .drawer__eyebrow { font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-deep); font-weight: 800; margin-bottom: 2px; }
 html[data-theme="dark"] .drawer__eyebrow { color: var(--accent); }
 /* Eyebrow of a drawer opened from a client record: goes back to that record. */
@@ -4171,6 +4174,17 @@ html[data-shell="compact"][data-theme="dark"] .record .chip-tabs .chip.is-on { h
 html[data-shell="compact"] .record .chip-tabs .chip:hover { color: var(--ink); }
 html[data-shell="compact"] .record .chip-tabs .chip.is-on,
 html[data-shell="compact"][data-theme="dark"] .record .chip-tabs .chip.is-on { border-bottom-color: var(--ink); color: var(--ink); }
+/* A project's record has too many sections for one strip: the first row names the groups and the second holds the tabs of
+   the open one (app/projects.js). Both wrap instead of scrolling sideways, so nothing hides off the edge of a phone. */
+html[data-shell="compact"] .record__tabs { display: grid; gap: 10px; }
+html[data-shell="compact"] .record .chip-tabs--groups { flex-wrap: wrap; overflow: visible; column-gap: 6px; }
+html[data-shell="compact"] .record .chip-tabs--groups .chip { padding: 0 10px; font-weight: 600; }
+html[data-shell="compact"] .record .chip-tabs--sub { flex-wrap: wrap; overflow: visible; gap: 4px; border-bottom: 0; }
+html[data-shell="compact"] .record .chip-tabs--sub .chip,
+html[data-shell="compact"][data-theme="dark"] .record .chip-tabs--sub .chip.is-on { height: 26px; margin-bottom: 0; padding: 0 10px; border: 0; border-radius: var(--r-md); }
+html[data-shell="compact"] .record .chip-tabs--sub .chip:hover { background: var(--nav-hover); }
+html[data-shell="compact"] .record .chip-tabs--sub .chip.is-on,
+html[data-shell="compact"][data-theme="dark"] .record .chip-tabs--sub .chip.is-on { background: var(--nav-active); color: var(--ink); }
 html[data-shell="compact"] .record { gap: 12px; }
 
 /* Picking rows: a 32px tick column, and a bar over the table while any row is ticked */
