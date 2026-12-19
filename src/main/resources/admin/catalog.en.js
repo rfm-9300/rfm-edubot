@@ -3,6 +3,15 @@
 window.__I18N_CATALOGS = window.__I18N_CATALOGS || {};
 window.__I18N_CATALOGS['en'] = {
   common: {
+    workspace: {
+      skip: 'Skip to content', jump: 'Quick find', prompt: 'Find a page or action…', close: 'Close',
+      pages: 'Pages', actions: 'Quick actions', search: 'Search in', filter: p => `Search in ${p.name}`,
+      clear: 'Clear search', noMatches: 'No matches', suggestion: 'Try a shorter search or check your spelling.',
+      noRows: p => `No results for “${p.query}”`, narrow: 'Try another search or check the filters on this list.',
+      loading: p => `Loading ${p.name}…`, failed: p => `Couldn’t load ${p.name}`, retry: 'Try again',
+      offline: 'Check your connection and try again.', saving: 'Saving…', saveError: 'Couldn’t save. Check the details and try again.',
+      navigate: 'Navigate', select: 'Select', back: 'Close', required: 'Fill in this field.',
+    },
     nav: {
       overview: 'Home', conversations: 'Conversations', contacts: 'Contacts', email: 'Email',
       clients: 'Clients', services: 'Services', quotes: 'Quotes', invoices: 'Invoices', financeiro: 'Finances', suppliers: 'Suppliers', employees: 'Employees', payments: 'Payments', catalog: 'Catalog',

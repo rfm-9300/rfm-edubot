@@ -85,7 +85,9 @@
   }
 
   function setNavOpen(open) {
+    const wasOpen = document.body.classList.contains('nav-open');
     document.body.classList.toggle('nav-open', open);
+    document.querySelector('.main')?.toggleAttribute('inert', open);
     const btn = document.getElementById('btn-nav');
     if (btn) {
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -97,8 +99,10 @@
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) {
       if (isMobileNav()) {
+        if (!open && wasOpen && sidebar.contains(document.activeElement)) btn?.focus();
         sidebar.toggleAttribute('inert', !open);
         sidebar.setAttribute('aria-hidden', open ? 'false' : 'true');
+        if (open) sidebar.querySelector('.nav__item.is-active')?.focus();
       } else {
         sidebar.removeAttribute('inert');
         sidebar.removeAttribute('aria-hidden');

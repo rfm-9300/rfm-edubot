@@ -100,7 +100,7 @@
 
   <div class="confirm" id="confirm" hidden>
     <div class="confirm__scrim" data-confirm-cancel></div>
-    <div class="confirm__panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="confirm__panel" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-body">
       <h3 class="confirm__title" id="confirm-title" data-i18n="backoffice.confirm">Confirm</h3>
       <p class="confirm__body" id="confirm-body">—</p>
       <div class="confirm__actions">
@@ -110,7 +110,7 @@
     </div>
   </div>
 
-  <div class="toast" id="toast" hidden></div>
+  <div class="toast" id="toast" role="status" aria-atomic="true" hidden></div>
   <!-- The page's scripts share one global scope and only declare things; app.js loads last and boots the page. -->
   <script src="/admin/common.js" defer></script>
   <script src="/backoffice/core.js" defer></script>

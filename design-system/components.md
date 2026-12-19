@@ -4,6 +4,21 @@ Class names and markup as implemented in `src/main/resources/admin/style.css`. C
 
 Strings in examples are placeholders — real copy goes through i18n.
 
+## Dashboard navigation and feedback
+
+`initWorkspace({actions, searches})` in `admin/common.js` adds a keyboard skip link and Quick find
+(`.finder-open`, `.finder`, Ctrl/⌘ K). Pass entries with `id` matching a live nav link, a translated
+`label` and a `run` callback. `updateWorkspace(pageName, filterable)` labels `#view` and shows the
+local search only where the page filters its content. Pass an empty name at sign-out. Use
+`searchEmpty(query)` for zero matches and `workspaceFailure(name, retry)` to offer recovery.
+
+`stackDirectory(headingRow)` gives the existing table `.tbl--stack.tbl--directory` and derives
+`data-label` from the headings for small screens. `wireColumnOrder` calls it on movable tables.
+Keep `.check` and the real select-all control so mobile selection and CSV export share desktop state.
+
+Use `.form__row` with `.inp`, `.sel` or `.txt` for built-in inline validation. `showFieldProblem`
+associates a `.field-problem` with its control until the next edit. Confirmations focus Cancel first.
+
 ## CRM theme picker
 
 Settings → Theme uses `.theme-choices` with native `.choice.theme-choice` radios and decorative `.theme-preview[data-preview]` miniatures. Each preview draws a nav, header, stats, chart and list with its style's tokens. `.theme-modes` controls light/dark separately and follows the top bar through `ui:theme`. Apply choices through `UIPrefs.setStyle` and `UIPrefs.setTheme`.

@@ -73,12 +73,33 @@ const columnOrderButton = table => (columnOrder(table).length
 // A finger or a pen holds a heading this long before it drags, so a swipe across the headings still scrolls.
 const COLUMN_HOLD_MS = 350;
 
+function stackDirectory(row) {
+  if (!row) return;
+  // Use the rendered headings, including custom fields and the user's chosen order.
+  // Keep the original cells and checkboxes for export, row actions and selection.
+  const grid = row.closest('table');
+  grid.classList.add('tbl--stack', 'tbl--directory');
+  const headings = [...row.cells];
+  const all = $('[data-select-all]', row);
+  if (all) all.closest('th').dataset.label = all.getAttribute('aria-label');
+  for (const body of grid.tBodies) {
+    for (const tr of body.rows) {
+      if (tr.cells.length !== headings.length) continue;
+      [...tr.cells].forEach((td, i) => {
+        if (headings[i].dataset.pin || $('.tbl__open', td)) return;
+        td.dataset.label = headings[i].textContent.trim();
+      });
+    }
+  }
+}
+
 // Dragging a heading sideways moves its column (at once with a mouse); ← and → move the heading that has the
 // focus. Each move is saved and the page drawn again.
 function wireColumnOrder(root, table, columns) {
   $(`[data-columns-order-reset="${table}"]`, root)?.addEventListener('click', () => { saveColumnOrder(table, []); render(); });
   const row = $(`tr[data-col-table="${table}"]`, root);
   if (!row) return;
+  stackDirectory(row);
   const move = (id, beforeId) => {
     moveColumn(table, columns, $$('th[data-col]', row).map(h => h.dataset.col), id, beforeId);
     render();

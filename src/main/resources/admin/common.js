@@ -8,13 +8,200 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const escapeHTML = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
+const workspaceText = (key, vars) => I18N.t(`common.workspace.${key}`, vars);
+const workspaceMatch = text => String(text).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Keep list filtering and cross-page navigation separate. Use the actual navigation links,
+// so the finder never offers a page outside the current account's menu.
+function initWorkspace({ actions, searches }) {
+  const search = $('#search');
+  const box = search.closest('.topbar__search');
+  const view = $('#view');
+  view.tabIndex = -1;
+  const skip = document.createElement('button');
+  skip.className = 'btn skip-link';
+  skip.dataset.i18n = 'common.workspace.skip';
+  skip.textContent = workspaceText('skip');
+  skip.onclick = () => view.focus();
+  document.body.prepend(skip);
+  const launcher = document.createElement('button');
+  launcher.type = 'button';
+  launcher.className = 'finder-open';
+  launcher.hidden = true;
+  launcher.setAttribute('aria-haspopup', 'dialog');
+  launcher.setAttribute('aria-keyshortcuts', 'Meta+k Control+k');
+  const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+  launcher.title = `${workspaceText('jump')} (${key})`;
+  launcher.innerHTML = `<span data-i18n="common.workspace.jump">${escapeHTML(workspaceText('jump'))}</span><kbd aria-hidden="true">${key}</kbd>`;
+  box.append(launcher);
+  search.type = 'search';
+  search.setAttribute('aria-controls', 'view');
+  search.setAttribute('aria-keyshortcuts', '/');
+  const reset = () => {
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    search.focus();
+  };
+  view.addEventListener('click', e => { if (e.target.closest('[data-search-reset]')) reset(); });
+  launcher.onclick = () => openFinder(actions, searches);
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.isComposing || e.altKey || launcher.hidden || $('dialog[open], #confirm:not([hidden]), #drawer:not([hidden]):not(.drawer--page)') || document.body.classList.contains('nav-open')) return;
+    if (e.key === 'Escape' && e.target === search && search.value) {
+      e.preventDefault();
+      reset();
+      return;
+    }
+    if (e.target.isContentEditable || e.target.closest('input, textarea, select, [role="textbox"]')) return;
+    const jump = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k';
+    if (!jump && (e.key !== '/' || e.metaKey || e.ctrlKey)) return;
+    e.preventDefault();
+    if (jump || search.hidden) launcher.click();
+    else search.focus();
+  });
+  // Show native validation messages next to all affected fields, even after the
+  // browser's bubble disappears. Don't alter forms' submission or validity rules.
+  document.addEventListener('invalid', e => {
+    const field = e.target;
+    if (field.matches('.inp, .sel, .txt') && field.closest('.form__row')) showFieldProblem(field, field.validationMessage);
+  }, true);
+}
+
+function updateWorkspace(name, filterable) {
+  const box = $('.topbar__search');
+  const input = $('#search');
+  if (!name) $('.finder[open]')?.close();
+  box.hidden = !name;
+  $('.finder-open', box).hidden = !name;
+  input.hidden = !filterable;
+  if (filterable) {
+    input.placeholder = workspaceText('filter', { name });
+    input.setAttribute('aria-label', input.placeholder);
+  }
+  $('#view').setAttribute('aria-label', name || '');
+}
+
+function openFinder(actions, searches) {
+  const t = key => escapeHTML(workspaceText(key));
+  const dialog = document.createElement('dialog');
+  dialog.className = 'finder';
+  dialog.setAttribute('aria-label', workspaceText('jump'));
+  dialog.innerHTML = `<div class="finder__head">
+      <input type="text" autocomplete="off" role="combobox" aria-controls="finder-list" aria-expanded="true" aria-autocomplete="list" aria-label="${t('prompt')}" placeholder="${t('prompt')}" autofocus>
+      <button type="button" class="iconbtn" aria-label="${t('close')}">×</button></div>
+    <div class="finder__list" id="finder-list" role="listbox" aria-label="${t('jump')}"></div>
+    <footer><span><kbd>↑ ↓</kbd> ${t('navigate')}</span><span><kbd>↵</kbd> ${t('select')}</span><span><kbd>Esc</kbd> ${t('back')}</span></footer>`;
+  const field = $('input', dialog);
+  const list = $('.finder__list', dialog);
+  const pages = $$('.nav__item[data-tab], .nav__item[data-view]').map(a => ({
+    id: a.dataset.tab || a.dataset.view, label: $('.nav__label', a).textContent.trim(),
+    icon: getComputedStyle(a).getPropertyValue('--nav-icon'), run: () => a.click(),
+  }));
+  const allowed = id => pages.some(p => p.id === id);
+  const commands = actions().filter(a => allowed(a.id));
+  let choices, active;
+  function highlight(index) {
+    if (!choices.length) return;
+    active = (index + choices.length) % choices.length;
+    const selected = $(`[data-index="${active}"]`, list);
+    $('[aria-selected="true"]', list)?.setAttribute('aria-selected', 'false');
+    selected.setAttribute('aria-selected', 'true');
+    field.setAttribute('aria-activedescendant', selected.id);
+    selected.scrollIntoView({ block: 'nearest' });
+  }
+  function draw() {
+    const query = field.value.trim();
+    const needle = workspaceMatch(query);
+    const matches = item => workspaceMatch(item.label).includes(needle);
+    const groups = [['pages', pages.filter(matches)], ['actions', commands.filter(matches)]];
+    if (!query) groups.reverse();
+    else groups.push(['search', searches(query).filter(item => allowed(item.id))]);
+    choices = [];
+    field.removeAttribute('aria-activedescendant');
+    list.innerHTML = groups.map(([group, items]) => !items.length ? '' :
+      `<div role="group" aria-label="${t(group)}"><div class="finder__group" aria-hidden="true">${t(group)}</div>${items.map(item => {
+        const index = choices.push(item) - 1;
+        const symbol = group === 'actions' ? '+' : group === 'search' ? '→' : '';
+        return `<div role="option" class="finder__option" id="finder-${index}" data-index="${index}" aria-selected="false"><span class="finder__icon" aria-hidden="true">${symbol}</span><span>${escapeHTML(item.label)}</span></div>`;
+      }).join('')}</div>`).join('') || `<div class="empty" role="status"><p class="empty__title">${t('noMatches')}</p><p class="empty__desc">${t('suggestion')}</p></div>`;
+    $$('.finder__icon', list).forEach((el, i) => { if (choices[i].icon) el.style.setProperty('--nav-icon', choices[i].icon); });
+    list.scrollTop = 0;
+    highlight(0);
+  }
+  function choose(index) {
+    const item = choices[index];
+    if (!item) return;
+    dialog.close();
+    item.run();
+  }
+  field.oninput = draw;
+  field.onkeydown = e => {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') choose(active);
+    else if (e.key === 'ArrowDown') highlight(active + 1);
+    else if (e.key === 'ArrowUp') highlight(active - 1);
+    else return;
+    e.preventDefault();
+  };
+  list.onclick = e => {
+    const row = e.target.closest('[data-index]');
+    if (row) choose(Number(row.dataset.index));
+  };
+  $('button', dialog).onclick = () => dialog.close();
+  dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+  dialog.onclose = () => dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  draw();
+}
+
+function showFieldProblem(field, message) {
+  const row = field.closest('.form__row');
+  if (!row) return;
+  let note = $('.field-problem', row);
+  if (!note) {
+    note = document.createElement('p');
+    note.className = 'field-problem';
+    note.id = `field-problem-${++fieldProblemId}`;
+    row.append(note);
+    const old = field.getAttribute('aria-describedby');
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', [old, note.id].filter(Boolean).join(' '));
+    const clear = () => {
+      note.remove();
+      field.removeAttribute('aria-invalid');
+      if (old) field.setAttribute('aria-describedby', old);
+      else field.removeAttribute('aria-describedby');
+      field.removeEventListener('input', clear);
+      field.removeEventListener('change', clear);
+    };
+    field.addEventListener('input', clear);
+    field.addEventListener('change', clear);
+  }
+  note.textContent = message;
+}
+let fieldProblemId = 0;
+
+function searchEmpty(query) {
+  return `<div class="empty" role="status"><p class="empty__title">${escapeHTML(workspaceText('noRows', { query }))}</p>
+    <p class="empty__desc">${escapeHTML(workspaceText('narrow'))}</p>
+    <button class="btn" type="button" data-search-reset>${escapeHTML(workspaceText('clear'))}</button></div>`;
+}
+
+function workspaceFailure(name, retry) {
+  const view = $('#view');
+  view.innerHTML = `<div class="empty" role="alert"><p class="empty__title">${escapeHTML(workspaceText('failed', { name }))}</p>
+    <p class="empty__desc">${escapeHTML(workspaceText('offline'))}</p>
+    <button class="btn btn--primary" type="button" data-retry>${escapeHTML(workspaceText('retry'))}</button></div>`;
+  $('[data-retry]', view).onclick = retry;
+}
+
 let toastTimer;
 function toast(msg) {
   const el = $('#toast');
   el.innerHTML = `<span class="toast__dot"></span><span>${escapeHTML(msg)}</span>`;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  toastTimer = setTimeout(() => { el.hidden = true; }, Math.min(10000, Math.max(4000, String(msg).length * 75)));
 }
 
 // Without an `okLabel` the button keeps the label its page's markup names (its data-i18n key).
@@ -28,9 +215,22 @@ function confirmDialog({ title, body, okLabel, danger = true }) {
     ok.textContent = okLabel ?? I18N.t(ok.dataset.i18n);
     ok.classList.toggle('btn--danger', danger);
     ok.classList.toggle('btn--primary', !danger);
+    const opener = document.activeElement;
+    const cancel = $('button[data-confirm-cancel]', root);
+    const onKey = e => {
+      if (e.key !== 'Escape' && e.key !== 'Tab') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') cancel.click();
+      else (document.activeElement === cancel ? ok : cancel).focus();
+    };
+    root.addEventListener('keydown', onKey);
     root.hidden = false;
+    cancel.focus();
     const cleanup = v => {
       root.hidden = true;
+      root.removeEventListener('keydown', onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
       ok.removeEventListener('click', onOk);
       $$('[data-confirm-cancel]', root).forEach(b => b.removeEventListener('click', onCancel));
       resolve(v);

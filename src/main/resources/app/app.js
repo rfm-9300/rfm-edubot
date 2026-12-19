@@ -39,8 +39,7 @@ async function bootAuthed() {
   if (state.active !== 'overview' && !isPortal()) {
     state.overview = await api('/app/api/overview').catch(() => state.overview);
   }
-  await loadModule(state.active);
-  render();
+  await showModule(state.active);
 }
 
 function renderNav() {
@@ -111,22 +110,25 @@ function renderNav() {
     const label = g.id === 'home' ? '' : `<div class="nav__group-label">${escapeHTML(labels[g.id] || g.id)}</div>`;
     const links = items.map(m => {
       const countHtml = Object.prototype.hasOwnProperty.call(counts, m) ? `<span class="nav__count${alerts[m] ? ' is-alert' : ''}">${counts[m]}</span>` : '';
-      return `<a class="nav__item${m === state.active ? ' is-active' : ''}" data-tab="${m}" href="#${m}" title="${escapeHTML(labels[m] || m)}"><span class="nav__dot"></span><span class="nav__label">${labels[m] || m}</span>${countHtml}</a>`;
+      return `<a class="nav__item${m === state.active ? ' is-active' : ''}" ${m === state.active ? 'aria-current="page"' : ''} data-tab="${m}" href="#${m}" title="${escapeHTML(labels[m] || m)}"><span class="nav__dot"></span><span class="nav__label">${escapeHTML(labels[m] || m)}</span>${countHtml}</a>`;
     }).join('');
     return `<div class="nav__group">${label}${links}</div>`;
   }).join('');
   $$('.nav__item').forEach(a => a.addEventListener('click', async e => { e.preventDefault(); await setActive(a.dataset.tab); }));
 }
 
-async function setActive(tab) {
+const searchableTabs = ['clients', 'quotes', 'invoices', 'suppliers', 'services', 'employees', 'payments', 'bookings',
+  'catalog', 'contacts', 'conversations', 'email', 'agents', 'my-services', 'projects', 'site-diary', 'site-issues', 'change-orders', 'measurements'];
+
+async function setActive(tab, query = '') {
   if (isPortal() && !state.me.modules.includes(tab)) tab = state.me.modules[0] || PORTAL_TAB;
   closePageDrawer();
   if (tab !== 'conversations') stopInboxPolling();
   if (tab !== 'email') window.EmailUI?.stop();
   state.active = tab;
   setViewHash(tab);
-  $('#search').value = '';
-  state.search = '';
+  $('#search').value = query;
+  state.search = query;
   state.filterQuoteStatus = '';
   state.filterInvoiceStatus = '';
   state.filterServiceStatus = '';
@@ -149,11 +151,35 @@ async function setActive(tab) {
   state.filterClientStanding = '';
   state.selectedRows = {};
   state.filterEmployeeView = '';
+  return showModule(tab);
+}
+
+// Fast switches must not repaint the newer page when the first request finally returns.
+let moduleVisit = 0;
+async function showModule(tab) {
+  const visit = ++moduleVisit;
+  const current = () => token && visit === moduleVisit && state.active === tab;
+  const view = $('#view');
+  const name = labels[tab] || tab;
+  $('#crumb-leaf').textContent = name;
+  $('#crumb-leaf').dataset.tab = tab;
+  pageCount(null);
+  $('#btn-new').hidden = true;
+  updateWorkspace(name, false);
+  renderNav();
+  view.setAttribute('aria-busy', 'true');
+  view.innerHTML = `<div class="workspace-loading" role="status">${escapeHTML(workspaceText('loading', { name }))}</div>`;
+  window.scrollTo(0, 0);
   try {
     await loadModule(tab);
+    if (!current()) return false;
     render();
+    return true;
   } catch {
-    toast(STR.loadFailed);
+    if (current()) workspaceFailure(name, () => showModule(tab));
+    return false;
+  } finally {
+    if (visit === moduleVisit) view.removeAttribute('aria-busy');
   }
 }
 
@@ -319,6 +345,7 @@ async function loadModule(tab) {
 }
 
 function render() {
+  updateWorkspace(labels[state.active] || state.active, searchableTabs.includes(state.active));
   renderNav();
   renderCompanySwitch();
   renderBell();
@@ -613,7 +640,20 @@ async function init(relayed = false) {
   I18N.applyDom(document);
   startAmounts();
   wireSidebarToggle();
+  initWorkspace({
+    actions: () => [
+      ...[['clients', STR.clientFormTitle], ['quotes', STR.quoteFormTitle], ['invoices', STR.invoiceFormTitle], ['bookings', STR.bookingsNew]]
+        .map(([id, label]) => ({ id, label, run: () => dashCreate(id) })),
+      { id: 'settings', label: `${labels.settings} · ${STR.appearanceThemeTitle}`, run: () => {
+        state.settingsSection = 'theme';
+        setActive('settings');
+      } },
+    ],
+    searches: query => ['clients', 'invoices', 'quotes', 'services', 'suppliers', 'catalog', 'contacts', 'projects']
+      .map(id => ({ id, label: `${labels[id]} · ${query}`, run: () => setActive(id, query) })),
+  });
   $('#btn-logout').addEventListener('click', () => signOut());
+  $('#nav-logout').addEventListener('click', () => signOut());
   $('#btn-account').addEventListener('click', () => { drawerTrail = []; openAccount(); });
   $('#btn-notifications').addEventListener('click', () => { drawerTrail = []; openNotifications(); });
   $('#brand').addEventListener('click', () => { drawerTrail = []; openCompanySwitcher(); });
@@ -641,7 +681,6 @@ async function init(relayed = false) {
     if (state.active === 'measurements') return startMeasurement(state.measurementsProject);
     toast(STR.quickCreateSoon);
   });
-  document.addEventListener('keydown', e => { if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) { e.preventDefault(); $('#search').focus(); } });
   // setActive() sets location.hash itself on a nav click, so this only ever has real work to do
   // for hash changes it didn't cause: browser Back/Forward, or a same-document navigation to a
   // #tab URL. Without this listener the URL bar updates but the visible tab silently doesn't.

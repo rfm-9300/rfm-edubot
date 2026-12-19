@@ -819,7 +819,7 @@ async function dashGo(el) {
   if (conversation) state.selectedConversation = conversation;
   if (settings) state.settingsSection = settings;
   if (go === 'agents' && open) window.AgentsUI?.focusRef(open);
-  await setActive(go);
+  if (!await setActive(go)) return;
   if (!open || state.active !== go) return;
   if (go === 'agents') return window.AgentsUI.openRef(open);
   if (go === 'invoices') return openInvoiceDetail(open);
@@ -835,8 +835,7 @@ async function dashGo(el) {
 }
 
 async function dashCreate(module) {
-  await setActive(module);
-  if (state.active !== module) return;
+  if (!await setActive(module)) return;
   if (module === 'invoices') return openInvoiceForm();
   if (module === 'quotes') return openQuoteForm();
   if (module === 'clients') return openClientForm();

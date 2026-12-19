@@ -350,6 +350,7 @@ function renderSettings(root) {
     : section === 'templates' ? waTemplatesPanel()
     : channelsPanel;
   root.innerHTML = `${hero(labels.settings, STR.settingsDesc)}${chips}${body}`;
+  if (section === 'channels') stackDirectory($('.tbl thead tr', root));
   $$('[data-settings]', root).forEach(b => b.addEventListener('click', () => { state.settingsSection = b.dataset.settings; render(); }));
   $$('[data-home-card]', root).forEach(b => b.addEventListener('click', () => toggleHomeCard(b.dataset.homeCard)));
   $$('[name="crm-style"]', root).forEach(input => input.addEventListener('change', () => window.UIPrefs.setStyle(input.value)));

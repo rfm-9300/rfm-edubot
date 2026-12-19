@@ -24,6 +24,8 @@ async function startDashboardSession(newToken) {
 }
 
 async function renderLogin() {
+  updateWorkspace('', false);
+  $('#btn-new').hidden = true;
   stopInboxPolling();
   stopNotifications();
   $('#nav').innerHTML = '';

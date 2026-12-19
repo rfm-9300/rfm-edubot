@@ -4604,3 +4604,119 @@ html[data-theme="dark"] .theme-preview[data-preview="clean"] { --bg: #08090c; --
   .bars--cash .bars__pair:nth-child(-n+3) .bars__tip { left: 0; }
   .bars--cash .bars__pair:nth-last-child(-n+3) .bars__tip { right: 0; }
 }
+
+/* Keyboard navigation and consistent feedback in both workspaces. */
+@media (max-width: 920px) {
+  html[data-shell] .view .tbl--directory { width: 100%; min-width: 0; }
+  .tbl--directory thead:has([data-select-all]:enabled) { display: block; }
+  .tbl--directory thead tr { display: block; }
+  .tbl--directory thead th:not(.check) { display: none; }
+  html[data-shell] .view .tbl--directory thead th.check {
+    display: flex; align-items: center; gap: 10px; height: 40px; width: auto; padding: 0 16px;
+  }
+  .tbl--directory th.check::after { content: attr(data-label); }
+  .tbl--directory [data-select-all] { width: 18px; height: 18px; margin: 0; }
+  html[data-shell] .view .tbl--directory tbody tr {
+    position: relative; gap: 10px 16px; height: auto; padding: 14px 16px; border-bottom: 1px solid var(--line);
+  }
+  html[data-shell] .view .tbl--directory tbody tr:has([data-select-row]:checked) { background: var(--accent-soft); }
+  html[data-shell] .view .tbl--directory tbody tr:has([data-select-row]) { padding-left: 52px; }
+  html[data-shell] .view .tbl--directory tbody tr td.check { position: absolute; grid-column: auto; left: 3px; top: 5px; width: 44px; padding: 0; }
+  html[data-shell] .view .tbl--directory .tbl__check { display: grid; place-items: center; width: 44px; height: 44px; margin: 0; }
+  html[data-shell] .view .tbl--directory [data-select-row] { width: 18px; height: 18px; margin: 0; }
+  html[data-shell] .view .tbl--directory tbody tr td {
+    white-space: normal; max-width: none; width: auto; overflow: visible; text-wrap: wrap; font-size: 13px; border: 0; background: transparent;
+  }
+  html[data-shell] .view .tbl--directory :is(.tbl__open, .tbl__who, .pill) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+  html[data-shell] .view .tbl--directory .tbl__open { min-height: 28px; text-align: left; font-size: 15px; font-weight: 600; }
+  html[data-shell] .view .tbl--directory td:has(.tbl__open) { grid-row: 1; }
+  html[data-shell] .view .tbl--directory td[data-label]::before { display: block; margin-bottom: 3px; color: var(--ink-mute); }
+  .tbl--directory td:has(.actions, .btn) { grid-column: 1 / -1; }
+  html[data-shell] .view .tbl--directory td .btn { max-width: 100%; height: auto; min-height: 36px; white-space: normal; }
+  .tbl--directory .actions { flex-wrap: wrap; }
+}
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 99; transform: translateY(-160%); }
+.skip-link:focus { transform: none; }
+.sidebar__mobile-tools { display: none; }
+@media (max-width: 620px) {
+  html[data-surface="crm"] .topbar:has(.finder-open:not([hidden])) :is(#btn-logout, #btn-theme) { display: none; }
+  html[data-surface="crm"] .sidebar__mobile-tools { display: flex; padding: 4px; justify-content: space-between; align-items: center; }
+  html[data-surface="crm"] .sidebar__mobile-tools button { background: transparent; color: var(--ink); min-height: 40px; }
+  html[data-shell] .topbar--one-row .topbar__search:has(#search:not([hidden])) .finder-open span {
+    width: 1px; height: 1px; overflow: hidden; position: absolute; clip-path: inset(50%);
+  }
+  .topbar--one-row #search:not([hidden]) ~ .finder-open::before { content: "⌘"; font-size: 18px; }
+}
+html[data-shell] :is(button, a, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+html[data-shell] .sidebar :focus-visible { outline-color: var(--ink); outline-offset: -2px; }
+html[data-shell] :is(.view, .drawer__body) :focus-visible { scroll-margin-block: 112px; }
+html[data-shell] :is(.inp, .sel, .txt)[aria-invalid="true"] { border-color: var(--bad-ink); }
+.field-problem { color: var(--bad-ink); margin: 0; font-size: 13px; font-weight: 500; }
+.empty__title { overflow-wrap: anywhere; }
+.empty [data-search-reset], .empty [data-retry] { margin-top: 12px; }
+.workspace-loading { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 180px; color: var(--ink-2); }
+.workspace-loading::before {
+  content: ""; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent-deep);
+  border-radius: 50%; animation: workspace-spin .8s linear infinite;
+}
+@keyframes workspace-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell] :is(.workspace-loading, .drawer__panel, .drawer__scrim, .confirm__panel, .toast, .sidebar, .btn, .iconbtn, .nav__item, .bars__bar),
+  .workspace-loading::before { animation: none; transition: none; }
+}
+
+/* Quick find occupies the search slot on pages with no own search. */
+html[data-shell="compact"] .topbar__search { min-width: 0; height: 34px; max-width: 420px; }
+.topbar__search:has(#search[hidden]) > kbd,
+.topbar__search:has(#search:not([hidden])) .finder-open kbd,
+.topbar__search > [hidden] { display: none; }
+.finder-open {
+  border: none; background: transparent; padding: 0 2px; cursor: pointer; color: var(--ink-mute);
+  font: inherit; display: flex; align-items: center; gap: 8px; justify-content: space-between;
+  white-space: nowrap; border-radius: var(--r-xs); align-self: stretch;
+}
+#search[hidden] ~ .finder-open { flex: 1; position: relative; }
+#search[hidden] ~ .finder-open::before { content: ""; position: absolute; inset: 0 0 0 -30px; }
+#search:not([hidden]) ~ .finder-open { color: var(--accent-deep); padding-inline: 8px; font-weight: 600; font-size: 12px; }
+.finder-open:hover { color: var(--ink); background: var(--nav-hover); }
+.finder {
+  padding: 0; max-width: none; width: min(560px, calc(100vw - 32px)); max-height: 80dvh;
+  margin: min(12vh, 100px) auto auto; border: 1px solid var(--line); border-radius: var(--r-lg);
+  color: var(--ink); background: var(--surface); box-shadow: var(--shadow-lg); overflow: hidden;
+}
+.finder[open] { display: flex; flex-direction: column; }
+.finder::backdrop { background: color-mix(in srgb, var(--ink) 26%, transparent); }
+html:has(.finder[open]) { overflow: hidden; }
+.finder__head, .finder footer { display: flex; gap: 16px; padding: 10px 16px; align-items: center; }
+.finder__head { border-bottom: 1px solid var(--line); }
+.finder__head input { min-width: 0; flex: 1; font: 500 16px var(--sans); background: none; border: none; color: var(--ink); padding: 6px 0; outline: none; }
+.finder__head input::placeholder { color: var(--ink-mute); }
+.finder__head:focus-within { border-color: var(--focus-border); }
+.finder__head .iconbtn { font-size: 21px; }
+.finder__list { padding: 6px; overflow-y: auto; overscroll-behavior: contain; max-height: min(54dvh, 440px); }
+.finder__group { font-weight: 600; font-size: 12px; color: var(--ink-mute); padding: 10px 12px 6px; }
+.finder__option {
+  display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 40px;
+  border-radius: var(--r-md); font-size: 14px; cursor: pointer; overflow-wrap: anywhere;
+}
+.finder__option:hover { background: var(--surface-2); }
+.finder__option[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-deep); }
+.finder__option[aria-selected="true"]::after { content: "↵"; margin-left: auto; }
+.finder__icon { flex: none; width: 18px; height: 18px; text-align: center; font-size: 19px; line-height: 18px; }
+.finder__icon:empty { background: currentColor; mask: var(--nav-icon) center / contain no-repeat; }
+.finder footer { font-size: 12px; color: var(--ink-mute); border-top: 1px solid var(--line); }
+.finder footer kbd { color: var(--ink); font-family: var(--sans); margin-right: 4px; }
+@media (max-width: 920px) {
+  html[data-shell="compact"] .topbar__search { max-width: none; }
+  .finder { margin-top: 12px; max-height: calc(100dvh - 24px); }
+}
+@media (pointer: coarse) {
+  .finder footer { display: none; }
+  .finder__option, html[data-shell] .sidebar .nav .nav__item { min-height: 44px; }
+  html[data-shell] .main .topbar__search { height: 40px; }
+  html[data-shell] :is(.drawer__foot, .confirm__actions, .form > .actions) .btn { min-height: 44px; }
+  html[data-shell] :is(.panel__tools, .panel__views, .panel__filters, .settings-tabs) :is(.chip, .btn, .sel) { min-height: 38px; }
+}
