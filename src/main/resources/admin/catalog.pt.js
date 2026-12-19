@@ -2,6 +2,15 @@
 window.__I18N_CATALOGS = window.__I18N_CATALOGS || {};
 window.__I18N_CATALOGS['pt-PT'] = {
   common: {
+    workspace: {
+      skip: 'Saltar para o conteúdo', jump: 'Pesquisa rápida', prompt: 'Procurar uma página ou ação…', close: 'Fechar',
+      pages: 'Páginas', actions: 'Ações rápidas', search: 'Procurar em', filter: p => `Procurar em ${p.name}`,
+      clear: 'Limpar pesquisa', noMatches: 'Sem resultados', suggestion: 'Experimente uma pesquisa mais curta ou confirme a ortografia.',
+      noRows: p => `Sem resultados para «${p.query}»`, narrow: 'Experimente outra pesquisa ou verifique os filtros desta lista.',
+      loading: p => `A carregar ${p.name}…`, failed: p => `Não foi possível carregar ${p.name}`, retry: 'Tentar novamente',
+      offline: 'Verifique a ligação e tente novamente.', saving: 'A guardar…', saveError: 'Não foi possível guardar. Verifique os dados e tente novamente.',
+      navigate: 'Navegar', select: 'Selecionar', back: 'Fechar', required: 'Preencha este campo.',
+    },
     nav: {
       overview: 'Início', conversations: 'Conversas', contacts: 'Contactos', email: 'Email',
       clients: 'Clientes', services: 'Serviços', quotes: 'Orçamentos', invoices: 'Faturas', financeiro: 'Financeiro', suppliers: 'Fornecedores', employees: 'Colaboradores', payments: 'Pagamentos', catalog: 'Catálogo',
@@ -379,6 +388,8 @@ window.__I18N_CATALOGS['pt-PT'] = {
     recent_payment_paid: 'Pagamento {number} efetuado', recent_quote_accepted: 'Orçamento {number} aceite',
     recent_quote_created: 'Orçamento {number} criado', recent_client_created: 'Novo cliente', recent_booking_created: 'Nova marcação',
     settingsAppearance: 'Aspeto',
+    styleFinancial: 'Financial Dashboard', styleClean: 'Clean Ops', styleSwiss: 'Swiss Modernism 2.0', styleOrganic: 'Organic Biophilic',
+    styleMode: 'Modo de cor', styleHint: 'As alterações são aplicadas de imediato e guardadas neste navegador.',
     appearanceThemeTitle: 'Tema', themeLight: 'Claro', themeLightDesc: 'Superfícies claras para trabalhar de dia.',
     themeDark: 'Escuro', themeDarkDesc: 'Menos brilho para ambientes com pouca luz.',
     appearanceActive: 'Ativo', appearanceSaved: 'Aspeto atualizado',

@@ -8,7 +8,7 @@ function showSessionControls(on) {
   $('.topbar .crumb').hidden = !on;
   $('#btn-logout').hidden = !on;
   if (!on) {
-    $('.topbar__search').hidden = true;
+    updateWorkspace('', false);
     $('#btn-new').hidden = true;
   }
 }

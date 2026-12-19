@@ -42,7 +42,8 @@ function panelTable(head, rows, empty = STR.noData, emptyDesc = '') {
 }
 function crmPanel({ title, tag, views = '', tools = '', bar = '', head, rows, empty, emptyDesc, emptyArt = '' }) {
   const cols = (String(head).match(/<th/g) || []).length || 8;
-  const emptyCell = `<tr><td colspan="${cols}"><div class="empty${emptyArt ? ' empty--art' : ''}">${emptyArt}<p class="empty__title">${escapeHTML(empty)}</p>${emptyDesc ? `<p class="empty__desc">${escapeHTML(emptyDesc)}</p>` : ''}</div></td></tr>`;
+  const query = state.search.trim();
+  const emptyCell = `<tr><td colspan="${cols}">${query ? searchEmpty(query) : `<div class="empty${emptyArt ? ' empty--art' : ''}">${emptyArt}<p class="empty__title">${escapeHTML(empty)}</p>${emptyDesc ? `<p class="empty__desc">${escapeHTML(emptyDesc)}</p>` : ''}</div>`}</td></tr>`;
   // `views` switches the panel's whole layout (e.g. List / By week / By month). Keep it out of
   // `.panel__tools` so it reads as a mode switch, not a same-weight filter: it stays in the head,
   // and any `tools` (status/client filters) drop to their own `.panel__filters` row underneath.

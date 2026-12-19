@@ -4,6 +4,25 @@ Class names and markup as implemented in `src/main/resources/admin/style.css`. C
 
 Strings in examples are placeholders — real copy goes through i18n.
 
+## Dashboard navigation and feedback
+
+`initWorkspace({actions, searches})` in `admin/common.js` adds a keyboard skip link and Quick find
+(`.finder-open`, `.finder`, Ctrl/⌘ K). Pass entries with `id` matching a live nav link, a translated
+`label` and a `run` callback. `updateWorkspace(pageName, filterable)` labels `#view` and shows the
+local search only where the page filters its content. Pass an empty name at sign-out. Use
+`searchEmpty(query)` for zero matches and `workspaceFailure(name, retry)` to offer recovery.
+
+`stackDirectory(headingRow)` gives the existing table `.tbl--stack.tbl--directory` and derives
+`data-label` from the headings for small screens. `wireColumnOrder` calls it on movable tables.
+Keep `.check` and the real select-all control so mobile selection and CSV export share desktop state.
+
+Use `.form__row` with `.inp`, `.sel` or `.txt` for built-in inline validation. `showFieldProblem`
+associates a `.field-problem` with its control until the next edit. Confirmations focus Cancel first.
+
+## CRM theme picker
+
+Settings → Theme uses `.theme-choices` with native `.choice.theme-choice` radios and decorative `.theme-preview[data-preview]` miniatures. Each preview draws a nav, header, stats, chart and list with its style's tokens. `.theme-modes` controls light/dark separately and follows the top bar through `ui:theme`. Apply choices through `UIPrefs.setStyle` and `UIPrefs.setTheme`.
+
 ## Buttons
 
 ```html
@@ -949,7 +968,8 @@ Building blocks of the minimal-layout Home ([patterns.md](patterns.md#home-minim
 | Block | Role |
 |---|---|
 | `.dash__head` · `.dash__date` · `.dash__title` · `.dash__status--ok\|watch\|urgent` (+ `.dash__dot`, `.dash__sep`) · `.dash__actions` | Date eyebrow, greeting, health line, quick-create buttons |
-| `.dash-kpis` > `button.dash-kpi` (`__label` `__value` `__value--warn` `__meta` `__meta--bad`, optional `.spark`) | One hairline strip of up to 5 KPIs; cells share 1px grid gaps; one row on desktop, two columns under 700px (a lone last cell spans) |
+| `.dash-kpis` > `button.dash-kpi` (`__label` `__value` `__value--ok/--bad/--warn` `__meta` `__meta--bad`, optional `.spark`) | Up to five KPI cards; net cash uses the signed amount and a positive or negative tone. One row on desktop, two columns under 700px (a lone last cell spans). |
+| `.bars--cash` | Cash-flow chart: scale alongside the plot, inflow then outflow. Each focusable `.bars__pair` names its month and amounts, and shows `.bars__tip` on hover or focus. Format both with `fmtEUR*` for the privacy toggle. |
 | `.dash-grid` > `.dash-col` × 2 (`.dash-grid--single`) | Wide main + side column; under 1100px the columns become `display: contents` and cards sort by `data-order` |
 | `.worklist` > `li` > `button.worklist__item` (`__dot` `__main` `__title` `__detail` `__side` `__meta` `__meta--amount` `__when`) | Needs-you queue, activity feed, overdue rows. `data-go` + optional `data-open` deep-links to a record |
 | `.agenda` > `.agenda__item` (`__time` `__rail` `__main` `__who` `__what`, `.is-past` / `.is-now`) | Today's bookings on a timeline rail |

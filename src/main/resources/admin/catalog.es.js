@@ -2,6 +2,15 @@
 window.__I18N_CATALOGS = window.__I18N_CATALOGS || {};
 window.__I18N_CATALOGS['es'] = {
   common: {
+    workspace: {
+      skip: 'Saltar al contenido', jump: 'Búsqueda rápida', prompt: 'Buscar una página o acción…', close: 'Cerrar',
+      pages: 'Páginas', actions: 'Acciones rápidas', search: 'Buscar en', filter: p => `Buscar en ${p.name}`,
+      clear: 'Borrar búsqueda', noMatches: 'Sin resultados', suggestion: 'Prueba una búsqueda más corta o revisa la ortografía.',
+      noRows: p => `Sin resultados para «${p.query}»`, narrow: 'Prueba otra búsqueda o revisa los filtros de la lista.',
+      loading: p => `Cargando ${p.name}…`, failed: p => `No se pudo cargar ${p.name}`, retry: 'Volver a intentar',
+      offline: 'Comprueba la conexión e inténtalo de nuevo.', saving: 'Guardando…', saveError: 'No se pudo guardar. Revisa los datos e inténtalo de nuevo.',
+      navigate: 'Navegar', select: 'Seleccionar', back: 'Cerrar', required: 'Completa este campo.',
+    },
     nav: {
       overview: 'Inicio', conversations: 'Conversaciones', contacts: 'Contactos', email: 'Correo',
       clients: 'Clientes', services: 'Servicios', quotes: 'Presupuestos', invoices: 'Facturas', financeiro: 'Finanzas', suppliers: 'Proveedores', employees: 'Colaboradores', payments: 'Pagos', catalog: 'Catálogo',
@@ -378,6 +387,8 @@ window.__I18N_CATALOGS['es'] = {
     recent_payment_paid: 'Pago {number} realizado', recent_quote_accepted: 'Presupuesto {number} aceptado',
     recent_quote_created: 'Presupuesto {number} creado', recent_client_created: 'Nuevo cliente', recent_booking_created: 'Nueva reserva',
     settingsAppearance: 'Apariencia',
+    styleFinancial: 'Financial Dashboard', styleClean: 'Clean Ops', styleSwiss: 'Swiss Modernism 2.0', styleOrganic: 'Organic Biophilic',
+    styleMode: 'Modo de color', styleHint: 'Los cambios se aplican de inmediato y se guardan en este navegador.',
     appearanceThemeTitle: 'Tema', themeLight: 'Claro', themeLightDesc: 'Superficies claras para trabajar de día.',
     themeDark: 'Oscuro', themeDarkDesc: 'Menos brillo para espacios con poca luz.',
     appearanceActive: 'Activo', appearanceSaved: 'Apariencia actualizada',

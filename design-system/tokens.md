@@ -91,7 +91,9 @@ Yellow is a fill. On white it is far below text contrast, so never color text or
 
 ### Compact shell (`html[data-shell="compact"]`, `/app` and `/backoffice`)
 
-`/app/index.html` and `/backoffice/index.html` declare `data-shell="compact"`: the dense workspace layout from the 2026-10-27 "Tenant Dashboard" design, on top of the minimal skin. It changes size, density and radius, not the palette. Both have a `.sidebar__head` with the desktop rail toggle. `/app` uses Inter; `/backoffice` identifies itself with `data-surface="backoffice"` so it keeps Outfit + Nunito.
+`/app/index.html` and `/backoffice/index.html` declare `data-shell="compact"` over the minimal skin. Both have a `.sidebar__head` with the desktop rail toggle. `/backoffice` identifies itself with `data-surface="backoffice"` and keeps the yellow accent and Outfit + Nunito.
+
+`/app` uses Inter and `data-surface="crm"`. Settings → Theme selects `data-crm-style` (browser key `ui:crmStyle`), independent of light/dark mode. `financial` (default) uses blue, with green `--ok` for inflow and red `--bad` for outflow. Its always-dark sidebar maps local ink and navigation tokens to `--rail`, `--rail-ink`, `--rail-text`, `--rail-muted` and `--rail-active`. `swiss` uses monochrome, vermilion and square corners; `organic` uses moss, clay and rounded corners. `clean` removes the attribute to use the compact defaults. Keep the CRM overrides after the compact shell in `admin/style.css`, including dark mode.
 
 | Token | Compact light | Compact dark |
 |---|---|---|

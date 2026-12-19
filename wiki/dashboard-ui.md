@@ -6,6 +6,29 @@ updated: 2026-12-19
 
 Why `/app` and the backoffice look and behave the way they do. The binding rules (tokens, classes, i18n, checklists) are in [`design-system/`](../design-system/AGENTS.md); this page holds the decisions and history behind them.
 
+## Quick find and mobile directories (2026-12-19)
+
+Both dashboards derive Quick find from the current navigation. Filtering its commands and search
+destinations by those links keeps the picker in sync with module availability. Searching a directory
+opens that page with its own local filter; the picker does not cache records or fetch other lists.
+Slash focuses the list filter where available, otherwise opens Quick find. Ctrl/⌘ K opens it directly.
+`showModule` replaces the previous content while loading and checks the visit number before repainting
+or offering retry, so switching pages during a request does not show the old page under a new title.
+
+Under 920px directory tables keep their original DOM for row actions, selection and export. The
+heading labels come from the rendered columns, including custom ones. On narrow phones the theme
+switch and sign-out move into the CRM menu to keep the page name and primary action visible.
+
+## CRM styles and Financial Dashboard (2026-12-19)
+
+Settings → Theme offers Financial Dashboard (default), Clean Ops, Swiss Modernism 2.0 and Organic
+Biophilic. On `data-surface="crm"` only, `admin/theme.js` restores `ui:crmStyle` before paint,
+independently of `uiTheme` (light or dark). Clean Ops removes `data-crm-style` and uses the compact
+shell's original palette. Logo and drawer preferences stay in Appearance. On Home,
+cash flow and receivables share order 0 so column balancing keeps them first on desktop and they
+stack first on phones. Both still respect the finance visibility setting. The cash-flow plot uses
+HTML for its scale and focus details so the amount switch masks the figures and accessible labels.
+
 ## Dashboard look: one skin, "Clean Ops" (switch removed 2026-09-29, shipped the same day, `166ad0f`; backoffice joined, shipped 2026-10-05, `c0738d0`)
 
 On 2026-09-28 `/app` gained an optional **minimal** CRM skin next to **classic** (pastel + emoji),

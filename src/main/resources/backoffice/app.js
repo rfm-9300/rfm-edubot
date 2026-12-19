@@ -43,15 +43,20 @@ function setView(view) {
   stopBackupPolling();
   stopBoardRefresh();
   if (location.hash !== `#${currentView}`) location.hash = currentView;
-  $$('.nav__item').forEach(a => a.classList.toggle('is-active', a.dataset.view === currentView));
+  $$('.nav__item').forEach(a => {
+    const active = a.dataset.view === currentView;
+    a.classList.toggle('is-active', active);
+    if (active) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
   const leaf = $('.crumb__leaf');
   if (leaf) {
     leaf.textContent = { settings: T.platformSettings.nav, admins: T.admins.nav, board: T.board.nav, vault: T.vault.nav, backups: T.backups.nav }[currentView] || T.heroTitle;
     const icon = getComputedStyle($(`.nav__item[data-view="${currentView}"]`)).getPropertyValue('--nav-icon');
     if (icon) leaf.style.setProperty('--nav-icon', icon);
   }
-  const search = $('.topbar__search');
-  if (search) search.hidden = currentView !== 'tenants';
+  updateWorkspace(leaf.textContent, currentView === 'tenants');
+  window.scrollTo(0, 0);
   const btnNew = $('#btn-new');
   if (btnNew) btnNew.hidden = currentView !== 'tenants';
   if (currentView === 'settings') renderPlatformSettings();
@@ -92,6 +97,14 @@ async function init() {
   if (handleOAuthPopup()) return;
   I18N.applyDom(document);
   wireSidebarToggle();
+  initWorkspace({
+    actions: () => [{ id: 'tenants', label: T.newTenant, run: () => tenantForm() }],
+    searches: query => [{ id: 'tenants', label: `${T.heroTitle} · ${query}`, run: () => {
+      $('#search').value = state.search = query;
+      state.filter = 'all';
+      setView('tenants');
+    } }],
+  });
   $('#btn-new').addEventListener('click', () => tenantForm());
   // Phones log out from the menu (#nav-logout); the top bar's button is for wider screens.
   $('#btn-logout').addEventListener('click', () => signOut());
@@ -107,10 +120,7 @@ async function init() {
     if (view !== currentView) setView(view);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === '/' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName) && currentView === 'tenants') {
-      e.preventDefault();
-      $('#search').focus();
-    }
+    if ($('dialog[open]')) return;
     // A confirm opened from a drawer closes alone, as a cancel, so the drawer behind it stays.
     if (e.key === 'Escape') {
       const confirm = $('#confirm');
@@ -124,7 +134,7 @@ async function init() {
     const view = location.hash.replace(/^#/, '') || 'tenants';
     setView(view);
   } catch (e) {
-    if (token) $('#view').innerHTML = `<div class="empty"><p class="empty__title">${escapeHTML(T.loadError)}</p><p class="empty__desc">${escapeHTML(e.message)}</p></div>`;
+    if (token) workspaceFailure(T.heroTitle, () => location.reload());
   }
 }
 

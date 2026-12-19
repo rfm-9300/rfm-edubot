@@ -93,6 +93,7 @@ function tenantsEmptyHtml(q, counts) {
   const jump = elsewhere
     ? `<button class="btn btn--sm" type="button" data-status-filter="${elsewhere}">${escapeHTML(T.showMatches({ n: counts[elsewhere], label: T.filters[elsewhere] }))}</button>`
     : '';
+  if (q && !jump) return searchEmpty(state.search.trim());
   return `<div class="empty"><p class="empty__title">${escapeHTML(title)}</p>${desc}${jump}</div>`;
 }
 

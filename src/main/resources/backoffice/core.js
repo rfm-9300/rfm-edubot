@@ -73,12 +73,22 @@ function openDrawer({ title, body, onSave, saveLabel = T.save, autofocus = true,
     foot.className = 'drawer__foot';
     foot.innerHTML = `<button class="btn btn--ghost" type="button" data-close>${escapeHTML(T.cancel)}</button><button class="btn btn--accent" type="button" id="drawer-save">${escapeHTML(saveLabel)}</button>`;
     host.appendChild(foot);
-    $('#drawer-save').addEventListener('click', async () => {
-      const next = await onSave();
-      if (next === false) return;
-      if (typeof next === 'function') next();
-      else if (back) back.open();
-      else closeDrawer();
+    const save = $('#drawer-save');
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      save.textContent = workspaceText('saving');
+      try {
+        const next = await onSave();
+        if (next === false || !save.isConnected || root.hidden) return;
+        if (typeof next === 'function') next();
+        else if (back) back.open();
+        else closeDrawer();
+      } catch {
+        toast(workspaceText('saveError'));
+      } finally {
+        save.disabled = false;
+        save.textContent = saveLabel;
+      }
     });
   }
   $$('[data-close]', root).forEach(b => { b.onclick = closeDrawer; });

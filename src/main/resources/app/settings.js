@@ -49,15 +49,37 @@ function homeLayoutPanel() {
   return `<div class="panel" style="padding:18px;margin-bottom:18px"><h2 class="view__title" style="font-size:18px;margin-bottom:6px">${escapeHTML(STR.homeLayoutTitle)}</h2><p class="view__desc">${escapeHTML(STR.homeLayoutDesc)}</p></div>${blocks}`;
 }
 
-function appearancePanel() {
+function crmThemePanel() {
   const prefs = window.UIPrefs;
-  const theme = prefs ? prefs.theme() : 'light';
+  const names = { financial: STR.styleFinancial, clean: STR.styleClean, swiss: STR.styleSwiss, organic: STR.styleOrganic };
+  const previews = prefs.styles.map(id => `<label class="choice theme-choice">
+    <input type="radio" name="crm-style" value="${id}" ${prefs.style() === id ? 'checked' : ''}>
+    <span class="theme-preview" data-preview="${id}" aria-hidden="true">
+      <span class="theme-preview__nav"></span><span class="theme-preview__head"></span>
+      <span class="theme-preview__stats"></span>
+      <span class="theme-preview__chart"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="theme-preview__list"></span>
+    </span>
+    <strong>${escapeHTML(names[id])}</strong>
+  </label>`).join('');
+  const modes = [['light', STR.themeLight, STR.themeLightDesc], ['dark', STR.themeDark, STR.themeDarkDesc]]
+    .map(([id, title, detail]) => `<label class="choice">
+      <input type="radio" name="crm-mode" value="${id}" ${prefs.theme() === id ? 'checked' : ''}>
+      <strong>${escapeHTML(title)}</strong><span class="choice__eg">${escapeHTML(detail)}</span>
+    </label>`).join('');
+  return `<div class="settings-stack"><section class="panel">
+    <header class="panel__head"><h2 class="panel__title" id="theme-title">${escapeHTML(STR.appearanceThemeTitle)}</h2></header>
+    <div class="panel__body"><div class="theme-choices" role="radiogroup" aria-labelledby="theme-title">${previews}</div>
+      <p class="hint">${escapeHTML(STR.styleHint)}</p></div></section>
+    <section class="panel"><header class="panel__head"><h2 class="panel__title" id="mode-title">${escapeHTML(STR.styleMode)}</h2></header>
+    <div class="panel__body"><div class="theme-modes" role="radiogroup" aria-labelledby="mode-title">${modes}</div></div></section></div>`;
+}
+
+function appearancePanel() {
   const choice = (group, id, title, detail, on) => `<button type="button" class="queue__item choice ${on ? 'is-on' : ''}" data-appearance-${group}="${id}" aria-pressed="${on}"><div><strong>${escapeHTML(title)}</strong><span>${escapeHTML(detail)}</span></div><span class="queue__meta">${on ? `<span class="pill pill--ok">${escapeHTML(STR.appearanceActive)}</span>` : ''}</span></button>`;
   const section = (title, hint, choices) => `<section class="panel"><header class="panel__head"><h2 class="panel__title">${escapeHTML(title)}</h2></header><div class="panel__body"><div class="form">${hint ? `<div class="hint">${escapeHTML(hint)}</div>` : ''}<div class="choice-list">${choices}</div></div></div></section>`;
   const mode = drawerMode();
-  return `<div class="settings-stack">${logoPanel()}${section(STR.appearanceThemeTitle, '',
-    choice('theme', 'light', STR.themeLight, STR.themeLightDesc, theme === 'light')
-    + choice('theme', 'dark', STR.themeDark, STR.themeDarkDesc, theme === 'dark'))}${section(STR.drawerModeTitle, STR.drawerModeHint,
+  return `<div class="settings-stack">${logoPanel()}${section(STR.drawerModeTitle, STR.drawerModeHint,
     choice('drawer', 'side', STR.drawerModeSide, STR.drawerModeSideDesc, mode === 'side')
     + choice('drawer', 'page', STR.drawerModePage, STR.drawerModePageDesc, mode === 'page'))}</div>`;
 }
@@ -189,6 +211,7 @@ function renderSettings(root) {
   const section = unavailable ? 'channels' : (state.settingsSection || 'channels');
   const tabs = [
     ['home', STR.settingsHome],
+    ['theme', STR.appearanceThemeTitle],
     ['appearance', STR.settingsAppearance],
     ['channels', STR.settingsChannels],
     ...(wa ? [['templates', STR.settingsTemplates]] : []),
@@ -318,6 +341,7 @@ function renderSettings(root) {
     </div>
     <div class="panel"><div class="empty"><p class="empty__title">${escapeHTML(STR.moreSettingsTitle)}</p><p class="empty__desc">${escapeHTML(STR.moreSettingsDesc)}</p></div></div>`;
   const body = section === 'home' ? homeLayoutPanel()
+    : section === 'theme' ? crmThemePanel()
     : section === 'appearance' ? appearancePanel()
     : section === 'widget' ? widgetPanel
     : section === 'language' ? languagePanel
@@ -326,9 +350,11 @@ function renderSettings(root) {
     : section === 'templates' ? waTemplatesPanel()
     : channelsPanel;
   root.innerHTML = `${hero(labels.settings, STR.settingsDesc)}${chips}${body}`;
+  if (section === 'channels') stackDirectory($('.tbl thead tr', root));
   $$('[data-settings]', root).forEach(b => b.addEventListener('click', () => { state.settingsSection = b.dataset.settings; render(); }));
   $$('[data-home-card]', root).forEach(b => b.addEventListener('click', () => toggleHomeCard(b.dataset.homeCard)));
-  $$('[data-appearance-theme]', root).forEach(b => b.addEventListener('click', () => { window.UIPrefs?.setTheme(b.dataset.appearanceTheme); toast(STR.appearanceSaved); }));
+  $$('[name="crm-style"]', root).forEach(input => input.addEventListener('change', () => window.UIPrefs.setStyle(input.value)));
+  $$('[name="crm-mode"]', root).forEach(input => input.addEventListener('change', () => window.UIPrefs.setTheme(input.value)));
   $$('[data-appearance-drawer]', root).forEach(b => b.addEventListener('click', () => { setDrawerMode(b.dataset.appearanceDrawer); toast(STR.appearanceSaved); render(); }));
   $('#wa-connect')?.addEventListener('click', connectWhatsApp);
   $('#ig-connect')?.addEventListener('click', connectInstagram);

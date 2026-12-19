@@ -79,13 +79,13 @@ function renderClients(root) {
   const t = CRM.clients;
   const archived = state.archivedView === 'clients';
   const source = archived ? state.archivedRows : state.clients;
-  const q = state.search.trim().toLowerCase();
+  const q = foldText(state.search.trim());
   const qDigits = phoneDigits(q);
   const custom = clientCustomFields();
   const columns = shownColumns('clients', clientColumns());
   const ids = new Set(columns.map(c => c.id));
   const matches = c => !q
-    || `${c.number || ''} ${c.name || ''} ${c.phone || ''} ${fullAddress(c)} ${c.contactPerson || ''} ${c.email || ''} ${c.taxId || ''} ${custom.map(f => customFieldText(f, c.customFields?.[f.key])).join(' ')} ${tagsText('clients', c.id)}`.toLowerCase().includes(q)
+    || foldText(`${c.number || ''} ${c.name || ''} ${c.phone || ''} ${fullAddress(c)} ${c.contactPerson || ''} ${c.email || ''} ${c.taxId || ''} ${custom.map(f => customFieldText(f, c.customFields?.[f.key])).join(' ')} ${tagsText('clients', c.id)}`).includes(q)
     || (qDigits.length >= 3 && qDigits === q.replace(/[\s+()-]/g, '') && phoneDigits(c.phone).includes(qDigits));
   const money = hasModule('invoices') && !!state.clientBalances;
   state.clientBalances = money ? clientBalances() : null;
@@ -93,8 +93,8 @@ function renderClients(root) {
   const filter = !archived && money ? CLIENT_STANDING_FILTERS[state.filterClientStanding] : null;
   const tagged = list => list.filter(c => matchesTagFilter('clients', c.id));
   const shown = tagged(source).filter(c => !filter || filter(standingOf(c)));
-  const rows = shown
-    .filter(matches)
+  const results = shown.filter(matches);
+  const rows = results
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), uiLocale(), { sensitivity: 'base' }))
     .map(c => `<tr class="conversation-row" data-client="${escapeHTML(c.id)}">${columnCells(columns, c, ids)}</tr>`)
     .join('');
@@ -104,7 +104,7 @@ function renderClients(root) {
   const tabs = tab('', t.tabAll, tagged(state.clients).length, !archived && !filter)
     + (money ? standingTab('owing', t.tabOwing) + standingTab('overdue', t.tabOverdue) + standingTab('none', t.tabNotBilled) : '')
     + tab('archived', STR.directoryArchived, archived ? source.length : null, archived);
-  pageCount(shown.length);
+  pageCount(results.length);
   root.innerHTML = hero(labels.clients, CRM.tabs.clientes.desc) + crmPanel({
     title: '',
     tools: tabs + `<span class="panel__tools-end">${tagFilterHtml('clients') + columnsButton('clients') + columnOrderButton('clients')
@@ -987,7 +987,11 @@ async function openClientForm(client, opts = {}) {
     if (missing) return toast(FIELDS.missing({ field: standardClientFieldLabel(missing) }));
     const missingCustom = clientCustomFields().find(f => f.required && !customFields[f.key]);
     if (missingCustom) return toast(FIELDS.missing({ field: missingCustom.label }));
-    if (payload.email && !EMAIL_SHAPE.test(payload.email)) return toast(STR.clientInvalidEmail);
+    if (payload.email && !EMAIL_SHAPE.test(payload.email)) {
+      const email = $('#cf-email', form);
+      showFieldProblem(email, STR.clientInvalidEmail);
+      return email.focus();
+    }
     const btn = $('button[type=submit]', form);
     btn.disabled = true;
     try {
