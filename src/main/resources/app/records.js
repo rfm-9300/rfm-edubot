@@ -88,9 +88,10 @@ function recordBarHtml({ name, contact = '', end = '' }) {
       <div class="actions record-bar__end">${end}</div>
     </div>`;
 }
-// A record's tabs: [id, label, count]; wire [data-record-tab].
-function recordTabsHtml(tabs, current) {
-  return `<div class="chip-tabs" role="tablist">${tabs.map(([id, label, n]) => `<button class="chip${id === current ? ' is-on' : ''}" type="button" role="tab" aria-selected="${id === current}" data-record-tab="${id}">${escapeHTML(label)}${n ? `<span class="chip__count">${n}</span>` : ''}</button>`).join('')}</div>`;
+// A record's tabs: [id, label, count]; wire [data-record-tab]. `cls` adds a modifier to the strip and `label` names it
+// for a screen reader when the page has more than one.
+function recordTabsHtml(tabs, current, { cls = '', label = '' } = {}) {
+  return `<div class="chip-tabs${cls ? ` ${cls}` : ''}" role="tablist"${label ? ` aria-label="${escapeHTML(label)}"` : ''}>${tabs.map(([id, label, n]) => `<button class="chip${id === current ? ' is-on' : ''}" type="button" role="tab" aria-selected="${id === current}" data-record-tab="${id}">${escapeHTML(label)}${n ? `<span class="chip__count">${n}</span>` : ''}</button>`).join('')}</div>`;
 }
 
 function recordKpisHtml(cells) {

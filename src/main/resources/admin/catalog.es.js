@@ -1682,7 +1682,7 @@ window.__I18N_CATALOGS['es'] = {
         noDiary: 'Sin diario de obra en los últimos días', lastDiary: 'El último fue {when}', noDiaryYet: 'Aún sin partes',
         retention: 'Retención por devolver', retentionDetail: 'La obra está terminada: factúrala al cliente',
       },
-      tab: { schedule: 'Planificación', activities: 'Actividades', tasks: 'Tareas', meetings: 'Reuniones', photos: 'Fotos', contract: 'Contrato', costs: 'Costes', reports: 'Informes' },
+      tab: { schedule: 'Planificación', activities: 'Actividades', tasks: 'Tareas', meetings: 'Reuniones', photos: 'Fotos', contract: 'Contrato', costs: 'Costes', reports: 'Informes', sectionsAria: 'Secciones de la obra', group: { plan: 'Plan de obra', site: 'Seguimiento', quality: 'Calidad y entrega', money: 'Contrato y costes' } },
       task: {
         title: 'Tareas',
         retry: 'Reintentar',

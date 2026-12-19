@@ -211,24 +211,56 @@ function projectAttention(r) {
   return items;
 }
 
+// A project's record has up to seventeen sections, too many for one strip that scrolls sideways. They sit in groups:
+// the first row names the groups, the second the tabs of the open one. A group left with one tab (a module is off,
+// or History) shows as that tab, with no second row. Labels and counts are functions: they read the company's
+// labels and the loaded record when the tabs are drawn, and `projectTrailEntry` asks for a tab's label when a page
+// opened from it needs to say where its way back goes.
+const PROJECT_TABS = {
+  schedule: { label: () => bt('tab.schedule'), n: r => r.project.phaseCount },
+  activities: { label: () => bt('tab.activities'), n: r => planCount(r) },
+  tasks: { label: () => bt('tab.tasks'), n: r => ptkOpenCount(r) },
+  meetings: { label: () => bt('tab.meetings'), n: r => mtgCount(r) },
+  diary: { label: () => labels['site-diary'], on: () => hasModule('site-diary'), n: r => r.diary.length },
+  photos: { label: () => bt('tab.photos'), n: r => r.photos.length },
+  reports: { label: () => bt('tab.reports'), n: r => r.reports.length },
+  issues: { label: () => labels['site-issues'], on: () => hasModule('site-issues'), n: r => r.issues.filter(i => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length },
+  quality: { label: () => bt('quality.tab'), on: () => hasModule('site-issues'), n: r => qcOpenCount(r) },
+  snags: { label: () => sgT('tab'), on: () => hasModule('site-issues'), n: r => sgOpenCount(r) },
+  handover: { label: () => hoT('tab'), n: r => hoTabCount(r) },
+  purchasing: { label: () => bt('procurement.tab'), on: () => hasModule('suppliers'), n: r => prcOpenCount(r) },
+  changes: { label: () => labels['change-orders'], on: () => hasModule('change-orders'), n: r => r.changes.length },
+  measurements: { label: () => labels.measurements, on: () => hasModule('measurements'), n: r => r.measurements.length },
+  costs: { label: () => bt('tab.costs'), on: () => projectCostsOn(), n: () => 0 },
+  contract: { label: () => bt('tab.contract'), n: r => r.project.contract.length },
+  history: { label: () => ACT.historyTitle, n: () => 0 },
+};
+const PROJECT_TAB_GROUPS = [
+  { id: 'plan', label: () => bt('tab.group.plan'), tabs: ['schedule', 'activities', 'tasks', 'meetings'] },
+  { id: 'site', label: () => bt('tab.group.site'), tabs: ['diary', 'photos', 'reports'] },
+  { id: 'quality', label: () => bt('tab.group.quality'), tabs: ['issues', 'quality', 'snags', 'handover'] },
+  { id: 'money', label: () => bt('tab.group.money'), tabs: ['purchasing', 'changes', 'measurements', 'costs', 'contract'] },
+  { id: 'history', label: () => ACT.historyTitle, tabs: ['history'] },
+];
+const projectTabLabel = id => PROJECT_TABS[id]?.label() || '';
+
+// The groups with at least one tab this company has, each with the ids of those tabs.
+function projectTabGroups() {
+  return PROJECT_TAB_GROUPS.map(g => ({ ...g, ids: g.tabs.filter(id => PROJECT_TABS[id].on?.() ?? true) })).filter(g => g.ids.length);
+}
+
 function projectTabs(r) {
-  const tabs = [['schedule', bt('tab.schedule'), r.project.phaseCount], ['activities', bt('tab.activities'), planCount(r)],
-    ['tasks', bt('tab.tasks'), ptkOpenCount(r)], ['meetings', bt('tab.meetings'), mtgCount(r)]];
-  if (hasModule('site-diary')) tabs.push(['diary', labels['site-diary'], r.diary.length]);
-  tabs.push(['photos', bt('tab.photos'), r.photos.length]);
-  tabs.push(['reports', bt('tab.reports'), r.reports.length]);
-  if (hasModule('site-issues')) tabs.push(['issues', labels['site-issues'], r.issues.filter(i => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length]);
-  if (hasModule('site-issues')) tabs.push(['quality', bt('quality.tab'), qcOpenCount(r)]);
-  if (hasModule('site-issues')) tabs.push(['snags', sgT('tab'), sgOpenCount(r)]);
-  tabs.push(['handover', hoT('tab'), hoTabCount(r)]);
-  if (hasModule('suppliers')) tabs.push(['purchasing', bt('procurement.tab'), prcOpenCount(r)]);
-  if (hasModule('change-orders')) tabs.push(['changes', labels['change-orders'], r.changes.length]);
-  if (hasModule('measurements')) tabs.push(['measurements', labels.measurements, r.measurements.length]);
-  if (projectCostsOn()) tabs.push(['costs', bt('tab.costs'), 0]);
-  tabs.push(['contract', bt('tab.contract'), r.project.contract.length]);
-  tabs.push(['history', ACT.historyTitle, 0]);
-  if (!tabs.some(([id]) => id === r.tab)) r.tab = 'schedule';
-  return `<div class="chip-tabs" role="tablist">${tabs.map(([id, label, n]) => `<button class="chip${id === r.tab ? ' is-on' : ''}" type="button" role="tab" aria-selected="${id === r.tab}" data-record-tab="${id}">${escapeHTML(label)}${n ? `<span class="chip__count">${n}</span>` : ''}</button>`).join('')}</div>`;
+  const groups = projectTabGroups();
+  if (!groups.some(g => g.ids.includes(r.tab))) r.tab = 'schedule';
+  const open = groups.find(g => g.ids.includes(r.tab));
+  const tab = id => [id, projectTabLabel(id), PROJECT_TABS[id].n(r)];
+  const chip = (attr, label, n, on) => `<button class="chip${on ? ' is-on' : ''}" type="button" role="tab" aria-selected="${on}" ${attr}>${escapeHTML(label)}${n ? `<span class="chip__count">${n}</span>` : ''}</button>`;
+  const top = groups.map(g => {
+    if (g.ids.length === 1) { const [id, label, n] = tab(g.ids[0]); return chip(`data-record-tab="${id}"`, label, n, g === open); }
+    return chip(`data-record-group="${g.id}"`, g.label(), 0, g === open);
+  }).join('');
+  const sub = open.ids.length > 1 ? recordTabsHtml(open.ids.map(tab), r.tab, { cls: 'chip-tabs--sub', label: open.label() }) : '';
+  return `<div class="record__tabs"><div class="chip-tabs chip-tabs--groups" role="tablist" aria-label="${escapeHTML(bt('tab.sectionsAria'))}">${top}</div>${sub}</div>`;
 }
 
 function projectSchedulePane(r) {
@@ -598,6 +630,8 @@ function renderProjectRecord(focusTab = false) {
   $('[data-project-delete]', body)?.addEventListener('click', () => deleteProject(p));
   $$('[data-project-status]', body).forEach(b => b.addEventListener('click', () => setProjectStatus(p, b.dataset.projectStatus, b)));
   $$('[data-record-tab]', body).forEach(b => b.addEventListener('click', () => { r.tab = b.dataset.recordTab; renderProjectRecord(true); }));
+  // A group opens on its first tab.
+  $$('[data-record-group]', body).forEach(b => b.addEventListener('click', () => { r.tab = projectTabGroups().find(g => g.id === b.dataset.recordGroup).ids[0]; renderProjectRecord('group'); }));
   $$('[data-record-open]', body).forEach(el => el.addEventListener('click', () => openProjectItem(el.dataset.recordOpen)));
   $$('[data-record-act], [data-project-act]', body).forEach(b => b.addEventListener('click', () => projectAct(b.dataset.recordAct || b.dataset.projectAct)));
   $$('[data-phase], [data-gantt-open]', body).forEach(el => {
@@ -614,17 +648,7 @@ function renderProjectRecord(focusTab = false) {
   if (r.tab === 'handover') wireProjectHandover(body, r);
   if (r.tab === 'purchasing') wireProjectPurchasing(body, r);
   if (r.tab === 'history') hydrateRecordHistory(body, projectTrailEntry(p, 'history'));
-  keepTabInView(body);
-  if (focusTab) $('[data-record-tab].is-on', body)?.focus();
-}
-
-/** The strip of tabs scrolls sideways and a render puts it back at the start: bring the open tab, and its count, into view again. */
-function keepTabInView(body) {
-  const on = $('[data-record-tab].is-on', body);
-  const strip = on?.parentElement;
-  if (!strip) return;
-  const over = on.getBoundingClientRect().right - strip.getBoundingClientRect().right;
-  if (over > 0) strip.scrollLeft += over + 8;
+  if (focusTab) $(focusTab === 'group' ? '[data-record-group].is-on' : '[data-record-tab].is-on', body)?.focus();
 }
 
 function openProjectItem(ref) {
