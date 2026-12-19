@@ -273,6 +273,7 @@ class MongoModule(config: AppConfig.MongoConfig) {
             siteIssues.createIndex(Document("tenantId", 1).append("number", 1), IndexOptions().unique(true))
             siteIssues.createIndex(Document("tenantId", 1).append("projectId", 1).append("status", 1))
             siteIssues.createIndex(Document("tenantId", 1).append("status", 1).append("dueDate", 1))
+            siteIssues.createIndex(Document("tenantId", 1).append("walkthroughId", 1), IndexOptions().sparse(true))
             val changeOrders = db.getCollection<Document>("building.change_orders")
             changeOrders.createIndex(Document("tenantId", 1).append("number", 1), IndexOptions().unique(true))
             changeOrders.createIndex(Document("tenantId", 1).append("projectId", 1).append("status", 1))
@@ -300,6 +301,16 @@ class MongoModule(config: AppConfig.MongoConfig) {
             // A company's quality templates by name; a project's checks by day, and the photos that are evidence for a check.
             db.getCollection<Document>("building.quality_templates").createIndex(Document("tenantId", 1).append("name", 1))
             db.getCollection<Document>("building.quality_checks").createIndex(Document("tenantId", 1).append("projectId", 1).append("date", -1))
+            // A project's walkthroughs by day, and the address of a joint list's page for the client (one list per address).
+            val walkthroughs = db.getCollection<Document>("building.walkthroughs")
+            walkthroughs.createIndex(Document("tenantId", 1).append("projectId", 1).append("date", -1))
+            walkthroughs.createIndex(
+                Document("clientToken", 1),
+                IndexOptions().unique(true).partialFilterExpression(Document("clientToken", Document("\$type", "string"))),
+            )
+            // A project's handovers by day, and the papers of its final dossier in the order they were added.
+            db.getCollection<Document>("building.handovers").createIndex(Document("tenantId", 1).append("projectId", 1).append("date", -1))
+            db.getCollection<Document>("building.dossier_items").createIndex(Document("tenantId", 1).append("projectId", 1).append("createdAt", 1))
             sitePhotos.createIndex(Document("tenantId", 1).append("checkId", 1), IndexOptions().sparse(true))
             // A project's purchase packages; the requests made to suppliers (one per supplier and package, which keeps two people
             // from asking the same supplier twice); the orders by project, by package and by supplier's invoice number (the duplicate check);

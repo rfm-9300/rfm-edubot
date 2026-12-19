@@ -325,6 +325,29 @@ class SiteIssueRepository(mongo: MongoModule, private val tenantId: ObjectId) {
         return next.takeIf { collection.replaceOne(scoped(guard), next.toDocument()).matchedCount > 0 }
     }
 
+    /** The items of one walkthrough, in the order they were listed. */
+    suspend fun forWalkthrough(walkthroughId: ObjectId): List<SiteIssue> =
+        collection.find(scoped(Filters.eq("walkthroughId", walkthroughId))).sort(Document("createdAt", 1).append("number", 1)).limit(MAX_LIST).toList().map { it.toIssue() }
+
+    /** The items of every one of [walkthroughIds], for counting them. */
+    suspend fun forWalkthroughs(walkthroughIds: Collection<ObjectId>): List<SiteIssue> {
+        if (walkthroughIds.isEmpty()) return emptyList()
+        return collection.find(scoped(Filters.`in`("walkthroughId", walkthroughIds.distinct()))).toList().map { it.toIssue() }
+    }
+
+    /** The project's critical items not closed yet: what stands in the way of handing the work over. */
+    suspend fun criticalOpen(projectId: ObjectId): List<SiteIssue> =
+        collection.find(scoped(Filters.and(Filters.eq("projectId", projectId), Filters.eq("critical", true), Filters.ne("status", IssueStatus.CLOSED.name))))
+            .sort(Document("createdAt", 1)).limit(MAX_LIST).toList().map { it.toIssue() }
+
+    /** Takes a deleted walkthrough's items off its list; they stay the project's issues. Bumps their update time so a stale write loses. */
+    suspend fun detachWalkthrough(walkthroughId: ObjectId, now: Instant) {
+        collection.updateMany(
+            scoped(Filters.eq("walkthroughId", walkthroughId)),
+            Updates.combine(Updates.unset("walkthroughId"), Updates.set("updatedAt", now.toDate())),
+        )
+    }
+
     /** A supplier's issues, in any of [statuses], across the company's projects. */
     suspend fun forSupplier(supplierId: ObjectId, statuses: Collection<IssueStatus>): List<SiteIssue> =
         collection.find(scoped(Filters.and(Filters.eq("supplierId", supplierId), Filters.`in`("status", statuses.map { it.name }))))
@@ -807,6 +830,8 @@ private fun SiteIssue.toDocument(): Document = Document("_id", id)
     .append("dueDate", dueDate?.toString())
     .append("checkId", checkId)
     .append("checkItemId", checkItemId)
+    .append("walkthroughId", walkthroughId)
+    .append("critical", critical)
     .append("resolvedAt", resolvedAt?.toDate())
     .append("closedAt", closedAt?.toDate())
     .append(
@@ -837,6 +862,8 @@ private fun Document.toIssue() = SiteIssue(
     dueDate = day("dueDate"),
     checkId = objectId("checkId"),
     checkItemId = getString("checkItemId"),
+    walkthroughId = objectId("walkthroughId"),
+    critical = getBoolean("critical") ?: false,
     resolvedAt = instantOrNull("resolvedAt"),
     closedAt = instantOrNull("closedAt"),
     history = docs("history").map {

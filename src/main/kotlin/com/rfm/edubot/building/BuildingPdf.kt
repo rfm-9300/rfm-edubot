@@ -2,17 +2,25 @@ package com.rfm.edubot.building
 
 import com.rfm.edubot.building.model.ChangeOrder
 import com.rfm.edubot.building.model.ChangeOrderStatus
+import com.rfm.edubot.building.model.DossierItem
+import com.rfm.edubot.building.model.Handover
+import com.rfm.edubot.building.model.HandoverOpenItem
 import com.rfm.edubot.building.model.Measurement
 import com.rfm.edubot.building.model.Project
 import com.rfm.edubot.building.model.PurchaseOrder
 import com.rfm.edubot.building.model.PurchasePackage
+import com.rfm.edubot.building.model.SiteIssue
 import com.rfm.edubot.building.model.SiteLogEntry
+import com.rfm.edubot.building.model.Walkthrough
+import com.rfm.edubot.building.model.WalkthroughKind
 import com.rfm.edubot.crm.PdfGenerator
 import com.rfm.edubot.crm.model.Client
 import com.rfm.edubot.crm.model.Supplier
 import com.rfm.edubot.tenant.model.DocumentLayouts
 import com.rfm.edubot.tenant.model.DocumentTemplate
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
 import org.apache.pdfbox.pdmodel.PDPageContentStream
@@ -22,6 +30,7 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font
 import org.apache.pdfbox.pdmodel.font.PDType1Font
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject
+import org.bson.types.ObjectId
 import java.awt.Color
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -47,6 +56,30 @@ class DiaryPhoto(val caption: String?, val jpeg: ByteArray)
 
 /** What the diary's PDF prints: the project's days from [from] to [to], oldest first. */
 class DiarySheet(val project: Project, val client: Client?, val managerName: String?, val from: LocalDate, val to: LocalDate, val days: List<DiaryDay>)
+
+/**
+ * What a snag list's PDF prints: the walkthrough, its project and client, its items in the order they were listed and,
+ * on an internal list, who each is assigned to ([assignees]), how urgent it is and whether it is critical. A joint list
+ * is the one agreed with the client, so it prints only what was agreed: what, where, by when and how it stands.
+ */
+class WalkthroughSheet(
+    val walkthrough: Walkthrough,
+    val project: Project,
+    val client: Client?,
+    val items: List<SiteIssue>,
+    val assignees: Map<ObjectId, String>,
+    val today: LocalDate,
+)
+
+/**
+ * What a handover's PDF prints: the record with its project and client, the pending items and, once it is signed, the
+ * signatures and how they were made. A draft has no signature to take the pending items from, so it prints [pending],
+ * the project's items not closed as they stand today; [zone] is the company's time zone, for the time of the signature.
+ */
+class HandoverSheet(val handover: Handover, val project: Project, val client: Client?, val pending: List<SiteIssue>, val zone: TimeZone)
+
+/** What the final dossier's index prints: the project, its client and the papers in the dossier's order, with who is to give each ([suppliers]). */
+class DossierSheet(val project: Project, val client: Client?, val items: List<DossierItem>, val suppliers: Map<ObjectId, String>, val today: LocalDate)
 
 /**
  * Building's PDFs, in the company's [locale] and with its logo, name and colour: a measurement (auto de medição)
@@ -165,6 +198,309 @@ class BuildingPdf(private val template: DocumentTemplate, private val locale: St
             }
             sheet.days.forEach { diaryDay(w, it) }
         }
+    }
+
+    fun walkthrough(sheet: WalkthroughSheet): ByteArray {
+        val w0 = sheet.walkthrough
+        val title = t("pdf.walkthroughTitle", "n" to w0.number)
+        val counts = WalkthroughCounts.of(sheet.items, sheet.today)
+        return write("$title · ${sheet.project.number}") { w ->
+            header(
+                w, title, t("pdf.walkthroughKind.${w0.kind.name}"),
+                listOfNotNull(
+                    t("pdf.project") to "${sheet.project.number} · ${sheet.project.name}",
+                    sheet.client?.let { t("pdf.client") to clientLine(it) },
+                    sheet.project.address?.takeIf { it.isNotBlank() }?.let { t("pdf.site") to it },
+                    t("pdf.walkthroughDate") to BuildingCopy.date(w0.date),
+                    w0.title.takeIf { it.isNotBlank() }?.let { t("pdf.walkthroughName") to it },
+                    w0.participants?.takeIf { it.isNotBlank() }?.let { t("pdf.participants") to it },
+                ),
+            )
+            w.text(
+                t("pdf.snagSummary", "total" to counts.total.toString(), "open" to counts.open.toString(), "fixed" to counts.fixed.toString(), "closed" to counts.closed.toString()),
+                LEFT, w.y - 10f, 9f, w.bold, INK,
+            )
+            w.y -= 26f
+            if (sheet.items.isEmpty()) {
+                w.text(t("pdf.noSnags"), LEFT, w.y - 10f, 9.5f, w.regular, SOFT)
+                w.y -= 24f
+            } else {
+                snagLines(w, sheet)
+            }
+            w0.notes?.takeIf { it.isNotBlank() }?.let { paragraphBlock(w, t("pdf.notes"), it) }
+            if (w0.kind == WalkthroughKind.JOINT) signatures(w)
+        }
+    }
+
+    // ── The snag list ─────────────────────────────────────────────────────────────────────────────
+
+    private fun snagLines(w: Writer, sheet: WalkthroughSheet) {
+        val full = sheet.walkthrough.kind == WalkthroughKind.INTERNAL
+        val columns = if (full) {
+            listOf(
+                Column(t("pdf.thRef"), 50f, false), Column(t("pdf.thItem"), 175f, false), Column(t("pdf.thAssignee"), 80f, false),
+                Column(t("pdf.thPriority"), 52f, false), Column(t("pdf.thDue"), 58f, false), Column(t("pdf.thStatus"), 100f, false),
+            )
+        } else {
+            listOf(Column(t("pdf.thRef"), 50f, false), Column(t("pdf.thItem"), 275f, false), Column(t("pdf.thDue"), 80f, false), Column(t("pdf.thStatus"), 110f, false))
+        }
+        val xs = columns.runningFold(LEFT) { x, col -> x + col.width }
+        fun head() {
+            w.fill(SURFACE, LEFT, w.y - 20f, WIDTH, 20f)
+            columns.forEachIndexed { i, col -> w.text(w.fit(col.label, w.bold, 7f, col.width - CELL_PAD * 2), xs[i] + CELL_PAD, w.y - 13f, 7f, w.bold, SOFT) }
+            w.y -= 20f
+        }
+        w.room(52f)
+        head()
+        sheet.items.forEach { issue ->
+            val itemWidth = columns[1].width - CELL_PAD * 2
+            val title = w.wrap(issue.title, w.bold, 8.5f, itemWidth)
+            val place = issue.location?.takeIf { it.isNotBlank() }?.let { w.wrap(it, w.regular, 7.5f, itemWidth).take(2) }.orEmpty()
+            val detail = issue.description?.takeIf { it.isNotBlank() }?.let { w.wrap(it, w.regular, 7.5f, itemWidth).take(3) }.orEmpty()
+            val rowH = (title.size * 11f + (place.size + detail.size) * 9.5f).coerceAtLeast(20f) + 8f
+            if (w.y - rowH < BOTTOM) {
+                w.newPage()
+                head()
+            }
+            val baseline = w.y - 12f
+            var x = 0
+            w.text(w.fit(issue.number, w.regular, 8f, columns[x].width - CELL_PAD * 2), xs[x] + CELL_PAD, baseline, 8f, w.regular, SOFT)
+            x++
+            title.forEachIndexed { i, text -> w.text(text, xs[x] + CELL_PAD, baseline - i * 11f, 8.5f, w.bold, INK) }
+            (place + detail).forEachIndexed { i, text -> w.text(text, xs[x] + CELL_PAD, baseline - title.size * 11f - i * 9.5f + 1f, 7.5f, w.regular, SOFT) }
+            x++
+            if (full) {
+                val who = (issue.employeeId ?: issue.supplierId)?.let { sheet.assignees[it] }.orEmpty()
+                w.text(w.fit(who, w.regular, 8f, columns[x].width - CELL_PAD * 2), xs[x] + CELL_PAD, baseline, 8f, w.regular, INK)
+                x++
+                val priority = t("pdf.priority.${issue.priority.name}")
+                w.text(w.fit(priority, w.regular, 8f, columns[x].width - CELL_PAD * 2), xs[x] + CELL_PAD, baseline, 8f, w.regular, INK)
+                if (issue.critical) w.text(w.fit(t("pdf.critical"), w.bold, 7f, columns[x].width - CELL_PAD * 2), xs[x] + CELL_PAD, baseline - 11f, 7f, w.bold, accentText)
+                x++
+            }
+            w.text(w.fit(issue.dueDate?.let(BuildingCopy::date).orEmpty(), w.regular, 8f, columns[x].width - CELL_PAD * 2), xs[x] + CELL_PAD, baseline, 8f, w.regular, INK)
+            x++
+            w.text(w.fit(t("pdf.snagStatus.${issue.status.name}"), w.regular, 8f, columns[x].width - CELL_PAD * 2), xs[x] + CELL_PAD, baseline, 8f, w.bold, INK)
+            w.y -= rowH
+            w.line(RULE, LEFT, w.y, RIGHT, w.y, 0.5f)
+        }
+        w.y -= 16f
+    }
+
+    // ── The handover ──────────────────────────────────────────────────────────────────────────────
+
+    fun handover(sheet: HandoverSheet): ByteArray {
+        val h = sheet.handover
+        val signature = h.signature
+        val title = t("pdf.handoverTitle", "n" to h.number)
+        val status = listOfNotNull(t("pdf.handoverKind.${h.kind.name}"), t("pdf.handoverDraft").takeIf { signature == null }).joinToString(" · ")
+        return write("$title · ${sheet.project.number}") { w ->
+            header(
+                w, title, status,
+                listOfNotNull(
+                    t("pdf.project") to "${sheet.project.number} · ${sheet.project.name}",
+                    sheet.client?.let { t("pdf.client") to clientLine(it) },
+                    sheet.project.address?.takeIf { it.isNotBlank() }?.let { t("pdf.site") to it },
+                    t("pdf.handoverDate") to BuildingCopy.date(h.date),
+                    h.clientRepName?.takeIf { it.isNotBlank() }?.let { name ->
+                        t("pdf.handoverClientRep") to listOfNotNull(name, h.clientRepRole?.takeIf { it.isNotBlank() }).joinToString(", ")
+                    },
+                    h.companyRepName?.takeIf { it.isNotBlank() }?.let { t("pdf.handoverCompanyRep") to it },
+                    h.warrantyEnds?.let { ends -> t("pdf.handoverWarranty") to warrantyText(h.warrantyMonths, ends) },
+                ),
+            )
+            handoverLines(w, t("pdf.handoverReservations"), h.reservations, t("pdf.handoverNoReservations"))
+            handoverPending(w, sheet)
+            handoverLines(w, t("pdf.handoverDelivered"), h.delivered, t("pdf.handoverNoDelivered"))
+            h.notes?.takeIf { it.isNotBlank() }?.let { paragraphBlock(w, t("pdf.notes"), it) }
+            signature?.override?.let { paragraphBlock(w, t("pdf.handoverOverride"), t("pdf.handoverOverrideText", "n" to it.count.toString(), "reason" to it.reason)) }
+            handoverSignatures(w, sheet)
+        }
+    }
+
+    /** How long the warranty runs and the day it ends: "24 months, until 18/12/2028". */
+    private fun warrantyText(months: Int?, ends: LocalDate): String =
+        if (months == 1) t("pdf.handoverWarrantyValueOne", "date" to BuildingCopy.date(ends))
+        else t("pdf.handoverWarrantyValue", "months" to months.toString(), "date" to BuildingCopy.date(ends))
+
+    /** A heading and its lines, one bullet each; [none] says so when there are none. */
+    private fun handoverLines(w: Writer, label: String, lines: List<String>, none: String) {
+        w.room(40f)
+        w.text(label.uppercase(), LEFT, w.y - 8f, 6.8f, w.bold, MUTED)
+        w.y -= 14f
+        if (lines.isEmpty()) {
+            w.text(none, LEFT, w.y - 9f, 9f, w.regular, SOFT)
+            w.y -= 22f
+            return
+        }
+        lines.forEach { line ->
+            w.wrap(line, w.regular, 9f, WIDTH - 12f).forEachIndexed { i, text ->
+                w.room(12f)
+                if (i == 0) w.text("•", LEFT, w.y - 9f, 9f, w.regular, SOFT)
+                w.text(text, LEFT + 12f, w.y - 9f, 9f, w.regular, INK)
+                w.y -= 12f
+            }
+        }
+        w.y -= 10f
+    }
+
+    /** The pending items the client agreed to: the signature's own list once signed, else the project's items not closed as they stand. */
+    private fun handoverPending(w: Writer, sheet: HandoverSheet) {
+        val signature = sheet.handover.signature
+        val items = signature?.openItems ?: sheet.pending.map { HandoverOpenItem(it.number, it.title, it.location, it.priority, it.critical, it.dueDate, it.status) }
+        val total = signature?.openTotal ?: items.size
+        w.room(70f)
+        w.text(t(if (signature != null) "pdf.handoverPending" else "pdf.handoverPendingNow").uppercase(), LEFT, w.y - 8f, 6.8f, w.bold, MUTED)
+        w.y -= 14f
+        if (items.isEmpty()) {
+            w.text(t("pdf.handoverNoPending"), LEFT, w.y - 9f, 9f, w.regular, SOFT)
+            w.y -= 22f
+            return
+        }
+        val columns = listOf(Column(t("pdf.thRef"), 50f, false), Column(t("pdf.thItem"), 275f, false), Column(t("pdf.thDue"), 80f, false), Column(t("pdf.thStatus"), 110f, false))
+        val xs = columns.runningFold(LEFT) { x, col -> x + col.width }
+        fun head() {
+            w.fill(SURFACE, LEFT, w.y - 20f, WIDTH, 20f)
+            columns.forEachIndexed { i, col -> w.text(w.fit(col.label, w.bold, 7f, col.width - CELL_PAD * 2), xs[i] + CELL_PAD, w.y - 13f, 7f, w.bold, SOFT) }
+            w.y -= 20f
+        }
+        head()
+        items.forEach { item ->
+            val itemWidth = columns[1].width - CELL_PAD * 2
+            val title = w.wrap(item.title, w.bold, 8.5f, itemWidth)
+            val place = item.location?.takeIf { it.isNotBlank() }?.let { w.wrap(it, w.regular, 7.5f, itemWidth).take(2) }.orEmpty()
+            val rowH = (title.size * 11f + place.size * 9.5f).coerceAtLeast(20f) + 8f
+            if (w.y - rowH < BOTTOM) {
+                w.newPage()
+                head()
+            }
+            val baseline = w.y - 12f
+            w.text(w.fit(item.number, w.regular, 8f, columns[0].width - CELL_PAD * 2), xs[0] + CELL_PAD, baseline, 8f, w.regular, SOFT)
+            title.forEachIndexed { i, text -> w.text(text, xs[1] + CELL_PAD, baseline - i * 11f, 8.5f, w.bold, INK) }
+            place.forEachIndexed { i, text -> w.text(text, xs[1] + CELL_PAD, baseline - title.size * 11f - i * 9.5f + 1f, 7.5f, w.regular, SOFT) }
+            w.text(w.fit(item.dueDate?.let(BuildingCopy::date).orEmpty(), w.regular, 8f, columns[2].width - CELL_PAD * 2), xs[2] + CELL_PAD, baseline, 8f, w.regular, INK)
+            w.text(w.fit(t("pdf.snagStatus.${item.status.name}"), w.regular, 8f, columns[3].width - CELL_PAD * 2), xs[3] + CELL_PAD, baseline, 8f, w.bold, INK)
+            if (item.critical) w.text(w.fit(t("pdf.critical"), w.bold, 7f, columns[3].width - CELL_PAD * 2), xs[3] + CELL_PAD, baseline - 11f, 7f, w.bold, accentText)
+            w.y -= rowH
+            w.line(RULE, LEFT, w.y, RIGHT, w.y, 0.5f)
+        }
+        if (total > items.size) {
+            w.room(20f)
+            w.text(t("pdf.handoverMorePending", "n" to (total - items.size).toString()), LEFT, w.y - 12f, 8f, w.regular, SOFT)
+            w.y -= 18f
+        }
+        w.y -= 14f
+    }
+
+    /** Both signatures: drawn above the line once signed, an empty box to sign on paper before. Under them, how the signing was made. */
+    private fun handoverSignatures(w: Writer, sheet: HandoverSheet) {
+        val h = sheet.handover
+        val signature = h.signature
+        w.room(150f)
+        val boxW = (WIDTH - 24f) / 2
+        val signedDay = signature?.let { BuildingCopy.date(it.at.toLocalDateTime(sheet.zone).date) }
+        listOf(
+            Triple(t("pdf.contractor"), signature?.companyName ?: h.companyRepName, signature?.companyImage),
+            Triple(t("pdf.owner"), signature?.clientName ?: h.clientRepName, signature?.clientImage),
+        ).forEachIndexed { i, (label, name, image) ->
+            val x = LEFT + i * (boxW + 24f)
+            w.text(label, x, w.y - 10f, 8.5f, w.bold, SOFT)
+            image?.let { w.image(it.png) }?.let { picture ->
+                val scale = min((boxW - 8f) / picture.width, 44f / picture.height)
+                w.cs.drawImage(picture, x + 4f, w.y - 60f, picture.width * scale, picture.height * scale)
+            }
+            w.line(INK, x, w.y - 62f, x + boxW, w.y - 62f, 0.6f)
+            name?.takeIf { it.isNotBlank() }?.let { w.text(w.fit(it, w.regular, 9f, boxW), x, w.y - 74f, 9f, w.regular, INK) }
+            w.text(if (signedDay != null) "${t("pdf.signDate")}: $signedDay" else "${t("pdf.signDate")}: ____ / ____ / ________", x, w.y - 87f, 8f, w.regular, MUTED)
+        }
+        w.y -= 104f
+        if (signature == null) return
+        w.room(44f)
+        w.text(t("pdf.handoverSignedOn", "at" to BuildingCopy.dateTime(signature.at.toLocalDateTime(sheet.zone))), LEFT, w.y - 8f, 8f, w.bold, SOFT)
+        val device = DeviceLabel.of(signature.proof?.userAgent)
+        val address = signature.proof?.ip
+        if (device != null || address != null) {
+            w.text(w.fit(t("pdf.handoverProof", "device" to (device ?: "—"), "ip" to (address ?: "—")), w.regular, 7.5f, WIDTH), LEFT, w.y - 19f, 7.5f, w.regular, MUTED)
+        }
+        w.text(t("pdf.handoverNotQualified"), LEFT, w.y - 30f, 7.5f, w.regular, MUTED)
+        w.y -= 40f
+    }
+
+    // ── The final dossier ─────────────────────────────────────────────────────────────────────────
+
+    /** The index of the final dossier: every paper by kind, whether it has been received and the file kept for it. */
+    fun dossierIndex(sheet: DossierSheet): ByteArray {
+        val counts = DossierCounts.of(sheet.items)
+        val title = t("pdf.dossierTitle")
+        val status = when {
+            counts.isComplete -> t("pdf.dossierComplete")
+            counts.missing > 0 -> t("pdf.dossierIncomplete", "n" to counts.missing.toString())
+            else -> null
+        }
+        return write("$title · ${sheet.project.number}") { w ->
+            header(
+                w, title, status,
+                listOfNotNull(
+                    t("pdf.project") to "${sheet.project.number} · ${sheet.project.name}",
+                    sheet.client?.let { t("pdf.client") to clientLine(it) },
+                    sheet.project.address?.takeIf { it.isNotBlank() }?.let { t("pdf.site") to it },
+                    t("pdf.dossierIssued") to BuildingCopy.date(sheet.today),
+                ),
+            )
+            w.text(
+                t("pdf.dossierSummary", "required" to counts.required.toString(), "received" to counts.requiredReceived.toString(), "missing" to counts.missing.toString()),
+                LEFT, w.y - 10f, 9f, w.bold, INK,
+            )
+            w.y -= 26f
+            if (sheet.items.isEmpty()) {
+                w.text(t("pdf.dossierEmpty"), LEFT, w.y - 10f, 9.5f, w.regular, SOFT)
+                w.y -= 24f
+                return@write
+            }
+            dossierLines(w, sheet)
+        }
+    }
+
+    private fun dossierLines(w: Writer, sheet: DossierSheet) {
+        val columns = listOf(Column(t("pdf.thPaper"), 185f, false), Column(t("pdf.thSupplier"), 105f, false), Column(t("pdf.thStatus"), 95f, false), Column(t("pdf.thFile"), 130f, false))
+        val xs = columns.runningFold(LEFT) { x, col -> x + col.width }
+        fun head() {
+            w.fill(SURFACE, LEFT, w.y - 20f, WIDTH, 20f)
+            columns.forEachIndexed { i, col -> w.text(w.fit(col.label, w.bold, 7f, col.width - CELL_PAD * 2), xs[i] + CELL_PAD, w.y - 13f, 7f, w.bold, SOFT) }
+            w.y -= 20f
+        }
+        w.room(70f)
+        head()
+        sheet.items.groupBy { it.category }.forEach { (category, items) ->
+            if (w.y - 44f < BOTTOM) {
+                w.newPage()
+                head()
+            }
+            w.text(t("pdf.dossierCategory.${category.name}").uppercase(), LEFT + CELL_PAD, w.y - 14f, 7.5f, w.bold, accentText)
+            w.y -= 20f
+            items.forEach { item ->
+                val titleLines = w.wrap(item.title, w.bold, 8.5f, columns[0].width - CELL_PAD * 2).take(3)
+                val rowH = titleLines.size * 11f + 12f
+                if (w.y - rowH < BOTTOM) {
+                    w.newPage()
+                    head()
+                }
+                val baseline = w.y - 12f
+                titleLines.forEachIndexed { i, text -> w.text(text, xs[0] + CELL_PAD, baseline - i * 11f, 8.5f, w.bold, INK) }
+                item.supplierId?.let { sheet.suppliers[it] }?.let { w.text(w.fit(it, w.regular, 8f, columns[1].width - CELL_PAD * 2), xs[1] + CELL_PAD, baseline, 8f, w.regular, SOFT) }
+                val received = item.receivedOn
+                val (status, color, font) = when {
+                    received != null -> Triple(t("pdf.dossierReceived", "date" to BuildingCopy.date(received)), INK, w.regular)
+                    item.required -> Triple(t("pdf.dossierMissing"), accentText, w.bold)
+                    else -> Triple(t("pdf.dossierOptional"), MUTED, w.regular)
+                }
+                w.text(w.fit(status, font, 8f, columns[2].width - CELL_PAD * 2), xs[2] + CELL_PAD, baseline, 8f, font, color)
+                item.file?.name?.let { w.text(w.fit(it, w.regular, 7.5f, columns[3].width - CELL_PAD * 2), xs[3] + CELL_PAD, baseline, 7.5f, w.regular, SOFT) }
+                w.y -= rowH
+                w.line(RULE, LEFT, w.y, RIGHT, w.y, 0.5f)
+            }
+        }
+        w.y -= 16f
     }
 
     // ── The measurement ───────────────────────────────────────────────────────────────────────────

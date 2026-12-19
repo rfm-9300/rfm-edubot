@@ -154,6 +154,8 @@ function openDrawer(title, body, wide = false, opts = {}) {
   // A record's tags sit above its body, so they stay while the body redraws itself.
   if (opts.tags) $('#drawer-body').appendChild(tagStrip(opts.tags.kind, opts.tags.id));
   $('#drawer-body').appendChild(body);
+  // The body is one element kept from drawer to drawer: without this a long record opens scrolled as far as the one before it was.
+  $('#drawer-body').scrollTop = 0;
   root.hidden = false;
   $$('[data-close]', root).forEach(b => { b.onclick = () => closeDrawer({ dismissed: true }); });
   drawerKeyHandler = e => {
@@ -169,7 +171,8 @@ function openDrawer(title, body, wide = false, opts = {}) {
   root.addEventListener('keydown', drawerKeyHandler);
   requestAnimationFrame(() => {
     const preferred = body.querySelector('input, select, textarea, button');
-    (preferred || drawerFocusables(panel)[0])?.focus();
+    // Without scrolling: a record whose first button sits in its footer would otherwise open scrolled to the bottom.
+    (preferred || drawerFocusables(panel)[0])?.focus({ preventScroll: true });
   });
   return drawerGen;
 }

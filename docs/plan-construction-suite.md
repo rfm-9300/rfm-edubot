@@ -1,10 +1,11 @@
 # Plan — A construction and consultancy suite on the Building category
 
-Status: **Slices A to H implemented** (the plan of activities with its critical path; tasks and meeting
+Status: **Slices A to J implemented** (the plan of activities with its critical path; tasks and meeting
 minutes; quality checks with non-conformities and hidden works; supplier documents with expiry alerts; procurement from
 packages to orders, deliveries and invoices; the supplier answering a price request from their own link, and an hourly
 alert for late orders; a package tied to the plan activity it supplies, with the day to award it by and an alert when that
-day is near or past; the job's cost forecast: spent, committed with suppliers and still to come) · Owner: Rodrigo ·
+day is near or past; the job's cost forecast: spent, committed with suppliers and still to come; snag lists, internal and joint
+with the client, with a page for the client to follow and answer from; handover records signed on the screen, and the final dossier of papers with their files) · Owner: Rodrigo ·
 Last updated: 2026-12-18
 
 A company that builds, supervises works, designs and licenses, sells property and inspects buildings
@@ -67,7 +68,9 @@ platform doesn't have; `External` needs infrastructure outside this stack.
 | Supplier portal beyond issues and price requests: measurements to submit, documents | Later | |
 | **Cost commitments and forecast**: orders not yet invoiced as committed, remaining cost per item, final cost and final margin | Done at project level (slice H) | a budget per chapter and the remaining cost per item are not built |
 | Subcontractor measurements with retention, limits and advance amortisation | Later | |
-| **Snag lists and handover**: internal walk-through, joint walk-through with the client, the supplier's own items, handover record with reservations, critical items blocking the close, final dossier | Later | |
+| **Snag lists**: internal walk-through, joint walk-through with the client, the supplier's own items, critical items | **Done** (slice I) | `WalkthroughService`, the Snag lists tab, the client's page; a pin on the drawing, a Word export and a specialty are not built |
+| **Handover and final dossier**: handover record with reservations and a signature, critical items blocking the close, the dossier's documents | **Done** (slice J) | `HandoverService`, `DossierService`, the Handover tab; a merged dossier PDF with bookmarks, a page where the client signs on their own device and a qualified signature are not built |
+| A satisfaction survey after the handover, the economic closure of the work, and claims against the warranty a handover states | Later | they start from a signed handover and its warranty end |
 | Architecture and licensing: phases and deliverables by specialty, fees against hours, revisions with approved-for-execution, municipal files with deadlines and alerts | Later | |
 | Own developments: units and their state, costs and profitability; building file; maintenance manual; after-sales claims with warranty | Later | |
 | **Opportunity pipeline**: columns, probability, weighted forecast, conversion by source, a quote below the minimum margin needing approval, win converts to a project | Later | quotes and projects exist; the pipeline doesn't |
@@ -100,8 +103,8 @@ Each slice stands alone and leaves the system better for a company that wants on
    issue already has an owner (an employee or a supplier), a due day, a history and the supplier's link.
 4. **D. Supplier documents** (done). Small, self-contained, and the expiry alerts reuse the watch pattern of
    slice A.
-5. **E. Procurement** (done), then **the commitments and forecast that read it** (slice H, done at project level), then snag
-   lists and handover.
+5. **E. Procurement** (done), then **the commitments and forecast that read it** (slice H, done at project level), then **snag
+   lists** (slice I, done) and **handover** (slice J, done).
 6. The commercial pipeline and the quote library; finance and people; the management-system forms.
 
 What is deliberately not planned: a document index for the assistant and the drawing reader (each is
@@ -244,3 +247,47 @@ and a table of orders against bills per supplier. Decisions and gotchas are in
 What this slice deliberately leaves: a cost budget per chapter with a deviation per chapter (the budget is one number per project),
 the remaining cost per item, the alert for a final margin below a minimum, and counting an invoice recorded on an order as billed
 before a bill is recorded in Payments.
+
+## 12. Slice I, as built
+
+A project gains a **Snag lists** tab: walkthroughs of the finished work that list what is left to fix. A walkthrough is **internal**
+(the team's own, never shown to the client) or **joint** (agreed with the client on a visit made together), and its kind never
+changes. Its items are the project's **issues**, so each keeps its number, owner, due day, photos and history and a supplier fixes
+theirs from the link they already have; an issue gained the list it is on (`walkthroughId`, one list each) and a **critical** flag,
+and a critical item that is not *closed* blocks the handover, even once it is said to be fixed. Nothing of a list's progress is
+stored: `WalkthroughCounts` derives it from the items, so a list is done when it has items and every one is closed.
+
+A joint list can be shared: a secret link opens **the client's page**, with no account, showing what was agreed, how it stands and
+the photos, never who fixes an item, its priority or what the team wrote. There the client says, in the name they type, that a
+fixed item is right (it closes) or that an item, fixed or already closed, is still wrong (it opens again, with a reason that is
+required). The name, the time and where it came from are kept in the issue's history like the supplier's and the change order's
+answers, the team is told on the bell and in the activity log, and the page ends when the list is turned off, renewed or deleted or
+the company is not active. Both kinds export as a PDF and a workbook; a joint list's are shaped for the client, and its PDF has
+signature boxes for the visit. Reopening a fixed or closed issue from the team's side now asks why (an optional note in its
+history). Decisions, rules and gotchas are in [wiki/building-snag-lists.md](../wiki/building-snag-lists.md).
+
+What this slice deliberately leaves: a Word export, a pin on the drawing plan (it needs the drawing viewer), a specialty field and
+handing each trade its own part of the list, photos inside the PDF, emailing the client's link (copy and WhatsApp exist) and a
+signature captured on the page. The handover record and the final dossier are slice J and read the critical items this slice keeps.
+
+## 13. Slice J, as built
+
+A project gains a **Handover** tab with two parts. **Handover records** (`AR-001`, provisional or definitive) are drafts that say what
+the client reserves, which keys and documents are delivered and how long the warranty runs, and that both sides then **sign on the
+screen**: two drawn pictures, two names, and, kept with them, the day, the device and the address it came from (advisory, like an
+answer from a link) and **the pending items the client agreed to**, copied from the project's open issues at that moment. A critical
+item not closed stops the signing; **an administrator** can hand the work over anyway by saying why, and the reason and the count
+stay on the record and in its PDF. A signed record never changes and **a project with one can't be deleted**. The **final dossier**
+is a checklist of papers (as-built drawings, test reports, certificates, datasheets, declarations of performance, manuals,
+warranties, photographs) with a required flag, the supplier who gives each, the day it arrived and its file (a PDF, a JPEG or a PNG
+of up to 8 MB); "Add the usual papers" starts the list in the company's language, and the dossier is **complete** when something is
+required and nothing required is missing. It exports as an index PDF and as a streamed ZIP with a folder per kind of paper.
+Decisions, rules and gotchas are in [wiki/building-handover.md](../wiki/building-handover.md).
+
+Two shared fixes came with it, found by looking at the tab in a browser: a drawer opens at the top instead of as far down as the one
+before it was scrolled (and takes focus without scrolling), and the record's strip of tabs keeps the open tab and its count in view.
+
+What this slice deliberately leaves: a **merged, indexed PDF** of the whole dossier with bookmarks (the index and the ZIP exist),
+a **public page** where the client signs on their own device (the team holds the pad today), a **qualified signature** through a trusted
+provider (an on-screen one is a record of who drew what, when and from where, and the PDF says it is not qualified), the warranty
+**claims** register, the **satisfaction survey** and the **economic closure** of the work.

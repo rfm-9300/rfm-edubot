@@ -61,6 +61,8 @@ object NotificationKinds {
     const val MEASUREMENT_DECIDED = "measurement_decided"
     /** A supplier started or fixed an issue from their link (`to`); its subject is the issue. */
     const val SITE_ISSUE_SUPPLIER = "site_issue_supplier"
+    /** A client accepted or reopened an item of a joint snag list from its page (`decision`: `ACCEPTED` or `REOPENED`); its subject is the issue. */
+    const val SITE_ISSUE_CLIENT = "site_issue_client"
     /** A project task is two working days past its day and the direction is told; its subject is the task. */
     const val TASK_ESCALATED = "task_escalated"
     /** A supplier's document ends in `days` days (`window` is the line crossed: 60, 30 or 15); its subject is the document. */

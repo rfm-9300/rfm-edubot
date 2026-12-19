@@ -16,7 +16,9 @@ prints change orders, and keeps where every answer from a link came from; who di
 baseline and import from a spreadsheet or a project file ([below](#schedule-and-critical-path)), and the same day **tasks** (what each person owes
 it, escalated when late) and **meeting minutes** whose decisions become tasks ([below](#tasks-and-meetings)); on 2026-12-18 it gained
 **quality checks**, with non-conformities and hidden works that can't be signed off unless they are conform and photographed
-([building-quality](building-quality.md)). The plan, with the market research behind it
+([building-quality](building-quality.md)), and **snag lists** (walkthroughs whose items are the project's issues, with a page for
+the client on a joint list: [building-snag-lists](building-snag-lists.md)), then **handover records** signed on the screen and the
+**final dossier** of papers ([building-handover](building-handover.md)). The plan, with the market research behind it
 (Procore, Buildertrend, Fieldwire, JobTread, CompanyCam, Raken, and the Portuguese and Spanish tools
 built around autos de medição and certificaciones), is [`docs/plan-building.md`](../docs/plan-building.md);
 the structure and diagrams are in [`docs/architecture.md` → Building](../docs/architecture.md#building).
@@ -39,23 +41,23 @@ the structure and diagrams are in [`docs/architecture.md` → Building](../docs/
 - Backend, as [dashboard-api.md](dashboard-api.md) lays out: `building/` holds the models,
   repositories, the progress and measurement math, the drafts and the services (`ProjectService`,
   `SitePhotoService`, `SiteDiaryService`, `SiteIssueService`, `ChangeOrderService`,
-  `MeasurementService`, `ProjectCostsService`, `ProjectReportService`, `ScheduleService`, `TaskService`, `MeetingService`, `SupplierDocumentService`, `QualityService` (with `QualityRules`), `ProcurementService` (with `ProcurementRules`), `BuildingDocuments`
+  `MeasurementService`, `ProjectCostsService`, `ProjectReportService`, `ScheduleService`, `TaskService`, `MeetingService`, `SupplierDocumentService`, `QualityService` (with `QualityRules`), `WalkthroughService` (with `WalkthroughCounts`), `HandoverService` and `DossierService` (with `DossierZip`), `ProcurementService` (with `ProcurementRules`), `BuildingDocuments`
   over `BuildingPdf`), the events (`BuildingEvents`, `ProjectHealthWatch`, `ScheduleWatch`, `TaskWatch`, `SupplierDocumentWatch`, `PurchaseOrderWatch`, `PurchaseDeadlineWatch`), and imports nothing from Ktor's
   server (`ArchitectureBoundariesTest`). `building/api/` has the requests, DTOs and views;
-  `dashboard/building/` the eleven features (`ProjectReportRoutes` is the sixth, `ScheduleRoutes` the seventh, `TaskRoutes` the eighth, `SupplierDocumentRoutes` the ninth, which is purchasing's: [building-purchasing](building-purchasing.md), `QualityRoutes` the tenth: [building-quality](building-quality.md), and `ProcurementRoutes` the eleventh: [building-procurement](building-procurement.md)), the pages opened from
-  links (`ProjectShareRoutes`, `ChangeApprovalRoutes`, `MeasurementApprovalRoutes`, `SupplierIssueRoutes`)
+  `dashboard/building/` the fourteen features (`ProjectReportRoutes` is the sixth, `ScheduleRoutes` the seventh, `TaskRoutes` the eighth, `SupplierDocumentRoutes` the ninth, which is purchasing's: [building-purchasing](building-purchasing.md), `QualityRoutes` the tenth: [building-quality](building-quality.md), `ProcurementRoutes` the eleventh: [building-procurement](building-procurement.md), `WalkthroughRoutes` the twelfth: [building-snag-lists](building-snag-lists.md), and `HandoverRoutes` and `DossierRoutes` the thirteenth and fourteenth: [building-handover](building-handover.md)), the pages opened from
+  links (`ProjectShareRoutes`, `ChangeApprovalRoutes`, `MeasurementApprovalRoutes`, `SupplierIssueRoutes`, `SnagShareRoutes`)
   and My sites (`MySitesRoutes`); Home's card is `dashboard/overview/ProjectsOverview.kt`.
 - Frontend: `building.js` (what the pages share: labels and pills, the progress bar and the timeline,
   the project picker, shrinking, uploading and viewing photos, the nav counts), `projects.js`, `schedule.js`
-  (the Activities tab), `tasks.js` (the Tasks and Meetings tabs), `supplier-documents.js` (a supplier's Documents tab, hosted by `payees.js`), `quality.js` (the Quality tab, `qc` names), `procurement.js` (the Purchasing tab, `prc` names), `forecast.js` (the forecast panel and form of the Costs tab, helpers start `fc`), `site-diary.js`, `site-issues.js`, `change-orders.js`, `measurements.js`, `my-sites.js`
+  (the Activities tab), `tasks.js` (the Tasks and Meetings tabs), `supplier-documents.js` (a supplier's Documents tab, hosted by `payees.js`), `quality.js` (the Quality tab, `qc` names), `snags.js` (the Snag lists tab, `sg` names), `handover.js` and `dossier.js` (the Handover tab, `ho` and `dz` names), `procurement.js` (the Purchasing tab, `prc` names), `forecast.js` (the forecast panel and form of the Costs tab, helpers start `fc`), `site-diary.js`, `site-issues.js`, `change-orders.js`, `measurements.js`, `my-sites.js`
   ([dashboard-frontend.md](dashboard-frontend.md)); the link pages are `share/index.html` + `share/share.js`
-  (the project), `share/change.*`, `share/measurement.*` and `share/issues.*` (the supplier's, which loads
+  (the project), `share/change.*`, `share/measurement.*`, `share/snags.*` (a joint snag list's) and `share/issues.*` (the supplier's, which loads
   `admin/common.js` for `shrinkPhoto`). The components are in
   [`design-system/components.md`](../design-system/components.md) → Building.
 - Collections, all in the data database with `tenantId`: `building.projects`, `building.site_logs`,
   `building.photos`, `building.issues`, `building.change_orders`, `building.measurements`,
-  `building.reports`, `building.supplier_links`, `building.schedules`, `building.tasks`, `building.meetings`, `building.supplier_documents`, `building.quality_templates`, `building.quality_checks`. Numbers come from `crm.sequences`:
-  projects `OB-001`, issues `OC-001`, change orders `TM-001`, tasks `TF-001`, meeting minutes `AT-001`, quality checks `FV-001`; measurements are numbered per project.
+  `building.reports`, `building.supplier_links`, `building.schedules`, `building.tasks`, `building.meetings`, `building.supplier_documents`, `building.quality_templates`, `building.quality_checks`, `building.walkthroughs`, `building.handovers`, `building.dossier_items`. Numbers come from `crm.sequences`:
+  projects `OB-001`, issues `OC-001`, change orders `TM-001`, tasks `TF-001`, meeting minutes `AT-001`, quality checks `FV-001`, snag lists `VS-001`, handover records `AR-001`; measurements are numbered per project.
 
 ## Progress against the plan (`ProjectProgress`)
 
@@ -215,7 +217,9 @@ numbered per company (`TF-001`). Minutes have a date, a place, attendees, the po
 - Issues keep a history of status changes, with an optional note each. `resolvedAt` and `closedAt`
   follow the status, and reopening clears them. One assignee: an employee or a supplier. Overdue means
   open past its due date. An issue can be **raised from a point of a quality check** (a non-conformity): it keeps `checkId`,
-  `checkItemId` and the check's number and title, and its drawer says "Raised from" and opens the check.
+  `checkItemId` and the check's number and title, and its drawer says "Raised from" and opens the check. It can also be **an item of a
+  snag list** (`walkthroughId`) and **critical** (`critical`, which blocks the handover until it is closed): see
+  [building-snag-lists](building-snag-lists.md). Reopening a fixed or closed issue asks for a note (optional), kept in its history.
 - Change orders go draft → sent → approved or rejected; only a draft or a sent one can be edited. An
   approved addition's lines are measured like the contract's (line key `co:<changeId>:<index>`), an
   omission lowers the contract's value, and the days move the revised end. An approved change can go
@@ -245,6 +249,9 @@ numbered per company (`TF-001`). Minutes have a date, a place, attendees, the po
   clears the mark.
 - The contract is locked once a measurement exists (`contract_locked`), except its lines'
   descriptions, and a project with measurements can't be deleted (`in_use`): its invoices point at it.
+  A project with live purchase orders can't be deleted either (`has_purchases`), nor one with a **signed handover** (`has_handover`): the
+  record is the company's proof of what it handed over and when. Its drafts and its final dossier, files included, go with it
+  ([building-handover](building-handover.md)).
 
 ## The client's page
 
@@ -295,6 +302,12 @@ handover, an extra still to sign.
   issued or delivered ([building-procurement](building-procurement.md#events-notifications-and-agents)).
 - Quality checks: `quality_check.created`, `.updated` and `.deleted` are history only; `.signed_off` and `.corrected` are the ones an agent can
   listen to ([building-quality](building-quality.md#events-activity-and-agents)).
+- Snag lists: turning a joint list's page for the client on, renewing it or off is `project.snags_share_changed` (history only, on the project, with an
+  `action`); what the client answers from it is an ordinary `site_issue.status_changed` from the actor type `CLIENT` with `via` `CLIENT_LINK`, and a bell
+  notification, `site_issue_client` ([building-snag-lists](building-snag-lists.md#the-clients-page-joint-lists-only)).
+- Handover records: signing one is `project.handover_signed` on the project's timeline (history only, no agent listens), with the number, the kind,
+  whether critical items were left open and how many items were pending ([building-handover](building-handover.md#signing)). Making, editing and
+  deleting a draft, and the dossier's papers, write no event: they are drafts and a checklist.
 - The plan's writes are history only (`project.schedule_changed`, with an `action`: activity added, changed or
   deleted, progress, calendar, baseline cleared), plus `project.baseline_set` and `project.schedule_imported`.
   `project.critical_delayed` is the one an agent can listen to: see [the watch](#schedule-and-critical-path).

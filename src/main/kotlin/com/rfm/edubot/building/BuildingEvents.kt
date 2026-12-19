@@ -20,6 +20,8 @@ import com.rfm.edubot.building.model.SiteIssue
 import com.rfm.edubot.building.model.SiteLogEntry
 import com.rfm.edubot.building.model.SitePhoto
 import com.rfm.edubot.building.model.SupplierDocument
+import com.rfm.edubot.building.model.Handover
+import com.rfm.edubot.building.model.Walkthrough
 import com.rfm.edubot.crm.model.Invoice
 import com.rfm.edubot.crm.model.Supplier
 import com.rfm.edubot.events.DomainEventLog
@@ -264,6 +266,25 @@ class BuildingEvents(private val log: DomainEventLog, private val tenantId: Obje
     suspend fun projectShareChanged(project: Project, action: String) =
         append(DomainEventTypes.PROJECT_SHARE_CHANGED, SubjectRef.of(SubjectTypes.PROJECT, project.id), project, project(project) { put("action", action) })
 
+    /** A joint snag list's page for the client: [action] is one of [ShareActions] (`on`, `rotated`, `off`). */
+    suspend fun walkthroughShareChanged(project: Project, walkthrough: Walkthrough, action: String) =
+        append(
+            DomainEventTypes.PROJECT_SNAGS_SHARE_CHANGED, SubjectRef.of(SubjectTypes.PROJECT, project.id), project,
+            project(project) { put("action", action); put("walkthroughNumber", walkthrough.number); put("walkthroughTitle", walkthrough.title) },
+        )
+
+    /** A handover was signed on the screen: which one, whether critical items were left open by an administrator's decision, and how many pending items the client agreed to. */
+    suspend fun handoverSigned(project: Project, handover: Handover) =
+        append(
+            DomainEventTypes.PROJECT_HANDOVER_SIGNED, SubjectRef.of(SubjectTypes.PROJECT, project.id), project,
+            project(project) {
+                put("handoverNumber", handover.number)
+                put("kind", handover.kind.name)
+                put("override", handover.signature?.override != null)
+                put("pendingItems", handover.signature?.openTotal ?: 0)
+            },
+        )
+
     /** The client's project page was sent by email to [to]. */
     suspend fun projectLinkEmailed(project: Project, to: String) =
         append(DomainEventTypes.PROJECT_LINK_EMAILED, SubjectRef.of(SubjectTypes.PROJECT, project.id), project, project(project) { put("to", to) })
@@ -477,6 +498,7 @@ class BuildingEvents(private val log: DomainEventLog, private val tenantId: Obje
         put("priority", issue.priority.name)
         put("status", issue.status.name)
         issue.dueDate?.let { put("dueDate", it.toString()) }
+        if (issue.critical) put("critical", true)
         extra()
     }
 

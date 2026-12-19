@@ -140,8 +140,11 @@ internal data class IssueRequest(
     val status: String? = null,
     /** Kept with a status change. */
     val note: String? = null,
+    /** The walkthrough whose snag list the item is on; blank takes it off. */
+    val walkthroughId: String? = null,
+    val critical: Boolean? = null,
 ) {
-    fun toDraft() = IssueDraft(title, description, location, kind, priority, status, phaseId, employeeId, supplierId, dueDate, note)
+    fun toDraft() = IssueDraft(title, description, location, kind, priority, status, phaseId, employeeId, supplierId, dueDate, note, walkthroughId, critical)
 }
 
 @Serializable

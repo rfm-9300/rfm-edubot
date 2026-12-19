@@ -1,6 +1,11 @@
 package com.rfm.edubot.building
 
 import com.rfm.edubot.building.model.ChangeOrder
+import com.rfm.edubot.building.model.DocumentFile
+import com.rfm.edubot.building.model.IssueStatus
+import com.rfm.edubot.building.model.SiteIssue
+import com.rfm.edubot.building.model.Walkthrough
+import com.rfm.edubot.building.model.WalkthroughKind
 import com.rfm.edubot.tenant.model.DocumentTemplate
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -8,13 +13,15 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import org.bson.types.ObjectId
+import java.io.OutputStream
 
 /** A PDF Building wrote, and the name it downloads as. */
 class BuildingDocument(val fileName: String, val bytes: ByteArray)
 
 /**
  * Building's PDFs from its records, in the company's language and with its document template: a measurement, a
- * change order, and a project's diary for a period of at most [MAX_DIARY_DAYS] days with some of each day's photos.
+ * change order, a purchase order, a snag list (also as a workbook), and a project's diary for a period of at most
+ * [MAX_DIARY_DAYS] days with some of each day's photos.
  */
 class BuildingDocuments(private val records: BuildingRecords, private val store: PhotoStore) {
     suspend fun measurement(id: ObjectId, template: DocumentTemplate, locale: String, stamp: Stamp): BuildingDocument? {
@@ -46,6 +53,73 @@ class BuildingDocuments(private val records: BuildingRecords, private val store:
         val project = records.projects.findById(order.projectId) ?: return null
         val sheet = OrderSheet(order, pack, project, records.suppliers.findById(order.supplierId), stamp.day(order.issuedAt))
         return BuildingDocument("order-${order.number}-${project.number}.pdf", BuildingPdf(template, locale).purchaseOrder(sheet))
+    }
+
+    /**
+     * A snag list as a PDF. An internal list says who is to fix each item; a joint list, which is handed to the client,
+     * leaves that out, with how urgent the team thinks each item is.
+     */
+    suspend fun walkthrough(id: ObjectId, template: DocumentTemplate, locale: String, stamp: Stamp): BuildingDocument? {
+        val walkthrough = records.walkthroughs.findById(id) ?: return null
+        return walkthrough(walkthrough, template, locale, stamp)
+    }
+
+    suspend fun walkthrough(walkthrough: Walkthrough, template: DocumentTemplate, locale: String, stamp: Stamp): BuildingDocument? {
+        val project = records.projects.findById(walkthrough.projectId) ?: return null
+        val items = records.issues.forWalkthrough(walkthrough.id)
+        val sheet = WalkthroughSheet(walkthrough, project, project.clientId?.let { records.clients.findById(it) }, items, assigneesOf(walkthrough, items), stamp.today)
+        return BuildingDocument("snags-${walkthrough.number}-${project.number}.pdf", BuildingPdf(template, locale).walkthrough(sheet))
+    }
+
+    /** The same list as a workbook. */
+    suspend fun walkthroughWorkbook(id: ObjectId, locale: String, stamp: Stamp): BuildingDocument? {
+        val walkthrough = records.walkthroughs.findById(id) ?: return null
+        val project = records.projects.findById(walkthrough.projectId) ?: return null
+        val items = records.issues.forWalkthrough(walkthrough.id)
+        return BuildingDocument("snags-${walkthrough.number}-${project.number}.xlsx", WalkthroughWorkbook.write(walkthrough, items, assigneesOf(walkthrough, items), locale, stamp))
+    }
+
+    /**
+     * A handover as a PDF: a draft with empty boxes to sign on paper (and the pending items as they stand today), a signed
+     * one with the drawn signatures, how they were made and the pending items the client agreed to.
+     */
+    suspend fun handover(id: ObjectId, template: DocumentTemplate, locale: String, stamp: Stamp): BuildingDocument? {
+        val handover = records.handovers.findById(id) ?: return null
+        val project = records.projects.findById(handover.projectId) ?: return null
+        val pending = if (handover.isSigned) emptyList() else records.issues.forProjects(listOf(project.id), listOf(IssueStatus.OPEN, IssueStatus.IN_PROGRESS, IssueStatus.RESOLVED))
+        val sheet = HandoverSheet(handover, project, project.clientId?.let { records.clients.findById(it) }, pending, stamp.zone)
+        return BuildingDocument("handover-${handover.number}-${project.number}.pdf", BuildingPdf(template, locale).handover(sheet))
+    }
+
+    /** The index of a project's final dossier as a PDF: each paper, whether it was received and its file. */
+    suspend fun dossierIndex(projectId: ObjectId, template: DocumentTemplate, locale: String, stamp: Stamp): BuildingDocument? {
+        val sheet = dossierSheet(projectId, stamp) ?: return null
+        return BuildingDocument("dossier-${sheet.project.number}.pdf", BuildingPdf(template, locale).dossierIndex(sheet))
+    }
+
+    /**
+     * Writes a project's final dossier as a ZIP to [out]: the index PDF and each file kept, read through [read] one at a time.
+     * False when the project is not there.
+     */
+    suspend fun dossierZip(projectId: ObjectId, template: DocumentTemplate, locale: String, stamp: Stamp, out: OutputStream, read: (DocumentFile) -> ByteArray?): Boolean {
+        val sheet = dossierSheet(projectId, stamp) ?: return false
+        DossierZip.write(out, BuildingPdf(template, locale).dossierIndex(sheet), DossierZip.entries(sheet.items, locale, read))
+        return true
+    }
+
+    private suspend fun dossierSheet(projectId: ObjectId, stamp: Stamp): DossierSheet? {
+        val project = records.projects.findById(projectId) ?: return null
+        val items = records.dossier.forProject(project.id)
+        val suppliers = records.suppliers.findByIds(items.mapNotNull { it.supplierId }).mapValues { it.value.name }
+        return DossierSheet(project, project.clientId?.let { records.clients.findById(it) }, items, suppliers, stamp.today)
+    }
+
+    /** Who each item of an internal list is assigned to, by id; nobody on a joint list. */
+    private suspend fun assigneesOf(walkthrough: Walkthrough, items: List<SiteIssue>): Map<ObjectId, String> {
+        if (walkthrough.kind != WalkthroughKind.INTERNAL) return emptyMap()
+        val staff = records.employees.findByIds(items.mapNotNull { it.employeeId }).mapValues { it.value.name }
+        val vendors = records.suppliers.findByIds(items.mapNotNull { it.supplierId }).mapValues { it.value.name }
+        return staff + vendors
     }
 
     /** The project's diary from [from] (30 days before [to] when null) to [to] (today when null). */

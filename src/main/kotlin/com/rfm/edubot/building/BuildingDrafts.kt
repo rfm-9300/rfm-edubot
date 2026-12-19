@@ -95,6 +95,18 @@ data class IssueDraft(
     val dueDate: String? = null,
     /** Kept in the history with a status change. */
     val note: String? = null,
+    /** The walkthrough whose snag list the item is on; blank takes it off its list. */
+    val walkthroughId: String? = null,
+    val critical: Boolean? = null,
+)
+
+/** A walkthrough as the team wrote it: [kind] is chosen when it is made and can't change after. */
+data class WalkthroughDraft(
+    val kind: String? = null,
+    val title: String? = null,
+    val date: String? = null,
+    val participants: String? = null,
+    val notes: String? = null,
 )
 
 data class LineDraft(val description: String, val quantity: Double, val unit: String, val unitPriceEur: Double)

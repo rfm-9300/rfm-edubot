@@ -25,6 +25,7 @@ function activityVerb(item) {
   const tail = item.type.split('.').pop();
   if (item.type === 'change_order.decided') return actT(`verbs.${f.to === 'REJECTED' ? 'rejected' : 'approved'}`);
   if (item.type === 'project.share_changed') return actOr(`verbs.share_${f.action}`, actT('verbs.other'));
+  if (item.type === 'project.snags_share_changed') return actOr(`verbs.snags_share_${f.action}`, actT('verbs.other'));
   if (item.type === 'supplier.link_changed') return actOr(`verbs.link_${f.action}`, actT('verbs.other'));
   if (item.type === 'project.schedule_changed') return actOr(`verbs.schedule_${f.action}`, actT('verbs.schedule_changed'));
   if (item.type === 'project.phases_changed' && f.phase) return actT('verbs.phase_progress', { phase: f.phase, pct: f.toPct ?? '' });

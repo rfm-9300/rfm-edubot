@@ -209,9 +209,11 @@ internal suspend fun BuildingRecords.issueDtos(list: List<SiteIssue>, today: Loc
     val vendors = vendorsById.mapValues { it.value.name }
     val links = if (withPhotos) supplierLinks.forSuppliers(list.mapNotNull { it.supplierId }) else emptyMap()
     val origins = qualityChecks.byIds(list.mapNotNull { it.checkId })
+    val lists = walkthroughs.byIds(list.mapNotNull { it.walkthroughId })
     return list.map { issue ->
         val project = projectsById[issue.projectId]
         val origin = issue.checkId?.let { origins[it] }
+        val walkthrough = issue.walkthroughId?.let { lists[it] }
         IssueDto(
             id = issue.id.toHexString(),
             number = issue.number,
@@ -236,6 +238,11 @@ internal suspend fun BuildingRecords.issueDtos(list: List<SiteIssue>, today: Loc
             checkId = origin?.id?.toHexString(),
             checkNumber = origin?.number,
             checkTitle = origin?.title,
+            walkthroughId = walkthrough?.id?.toHexString(),
+            walkthroughNumber = walkthrough?.number,
+            walkthroughKind = walkthrough?.kind?.name,
+            walkthroughShared = walkthrough?.isShared == true,
+            critical = issue.critical,
             resolvedAt = issue.resolvedAt?.toString(),
             closedAt = issue.closedAt?.toString(),
             history = issue.history.map { IssueEventDto(it.at.toString(), it.by, it.from?.name, it.to.name, it.note, it.via?.name, it.proof?.ip, it.proof?.userAgent) },

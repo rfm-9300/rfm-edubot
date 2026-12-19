@@ -806,6 +806,72 @@ flowchart LR
     QS -->|"quality_check.created, .updated, .deleted, .signed_off, .corrected"| L[(domain_events)]
 ```
 
+Snag lists (2026-12-18) add a **Snag lists** tab to a project: walkthroughs of the finished work whose items are the project's own
+issues, one internal list for the team and joint lists agreed with the client, who can follow a joint one from a page of its
+own link and say, item by item, that a fix is right or that it is not ([wiki/building-snag-lists.md](../wiki/building-snag-lists.md)).
+They need the Projects and the Site issues module.
+
+- A **walkthrough** (`building.walkthroughs`, `WalkthroughService`, `VS-001` per company) belongs to a project and has a kind that
+  never changes, `INTERNAL` or `JOINT`. Its items are issues that carry its id (`SiteIssue.walkthroughId`, one list each) and may be
+  **critical** (`SiteIssue.critical`): a critical item blocks the handover until it is *closed*, not merely fixed.
+- **`WalkthroughCounts`** is the only place that says where a list stands (open, fixed, closed, critical not closed, overdue, done);
+  nothing of it is stored, so it cannot drift from the issues.
+- The client's page (`SnagShareRoutes`, `/app/share/snags/{token}`, the same pattern as a change order's) resolves a list by its
+  secret token across companies (a unique partial index), works only for a joint list of an active company that is still shared,
+  and builds its view field by field (`SharedWalkthroughDto`), never from the team's DTO. An answer goes through
+  `WalkthroughService.decideByClient`, which edits the issue through the same compare-and-set as every other change, keeps the typed
+  name and the proof of where it came from in the issue's history (`DecidedVia.CLIENT_LINK`), and tells the team on the bell.
+- The PDF (`BuildingPdf.walkthrough`) and the workbook (`WalkthroughWorkbook`) of an internal list are the full record; a joint
+  list's are shaped for the client, as its page is.
+
+```mermaid
+flowchart LR
+    UI["Snag lists tab<br/>(snags.js)"] -->|"/building/projects/{id}/walkthroughs, /building/walkthroughs/..."| R[WalkthroughRoutes]
+    R --> WS[WalkthroughService]
+    WS --> WC[WalkthroughCounts]
+    WS --> W[(building.walkthroughs)]
+    WS -->|"items are issues<br/>(walkthroughId, critical)"| I[(building.issues)]
+    R -->|"pdf, xlsx"| D[BuildingDocuments]
+    CL["Client's page<br/>(share/snags.js)"] -->|"/app/share/snags/{token}/data, /decision, /photos, /pdf"| S[SnagShareRoutes]
+    S -->|"token across companies"| W
+    S -->|"decideByClient"| WS
+    WS -->|"history with name and proof"| I
+    WS -->|"site_issue_client"| N[(notifications)]
+    WS -->|"project.snags_share_changed, site_issue.status_changed"| L[(domain_events)]
+```
+
+Handover records and the final dossier (2026-12-18) add a **Handover** tab to a project: the record of handing the finished work to
+the client, signed on the screen by both sides, and the checklist of papers the client is owed, with their files
+([wiki/building-handover.md](../wiki/building-handover.md)). They need only the Projects module.
+
+- A **handover** (`building.handovers`, `HandoverService`, `AR-001` per company) is a draft until it is signed and never changes after:
+  the write that signs it is conditional on the record still being an unchanged draft, so two people signing at once leave one
+  signature. The signature holds both names, the two drawn PNGs (`SignatureImages` checks the size, the dimensions in the header
+  and that there is visible ink, before decoding), the issues not closed at that moment (`openItems`, critical first), who signed
+  and the proof of where it came from (`LinkProof`: address and device, advisory, like an answer from a link).
+- Signing reads the project's **critical issues** (`SiteIssueRepository.criticalOpen`): while one is open it is `409 critical_open`,
+  unless an administrator gives a reason, which is kept with the count (`CriticalOverride`) and printed in the PDF. A project with a
+  signed handover can't be deleted (`ProjectService`, `has_handover`); its drafts and dossier go with it.
+- The **final dossier** (`building.dossier_items`, `DossierService`) is a checklist of papers (category, required, supplier, day
+  received, file) whose `DossierCounts` are computed on every read. Files are kept on the PDF volume under the project
+  (`DossierStore`) and leave with the paper or the project. The index is `BuildingPdf.dossierIndex`; the ZIP (`DossierZip`) is
+  streamed, a folder per category, each file read when its turn comes.
+
+```mermaid
+flowchart LR
+    UI["Handover tab<br/>(handover.js, dossier.js)"] -->|"/building/projects/{id}/handovers, /building/handovers/..."| HR[HandoverRoutes]
+    UI -->|"/building/projects/{id}/dossier, /building/dossier/..."| DR[DossierRoutes]
+    HR --> HS[HandoverService]
+    HS --> H[(building.handovers)]
+    HS -->|"critical issues, pending items"| I[(building.issues)]
+    HS -->|"project.handover_signed"| L[(domain_events)]
+    DR --> DS[DossierService]
+    DS --> DI[(building.dossier_items)]
+    DS -->|"files"| V[(PDF volume)]
+    HR -->|"pdf"| D[BuildingDocuments]
+    DR -->|"index pdf, zip"| D
+```
+
 Procurement (2026-12-18) adds a **Purchasing** tab to a project: its budget cut into packages, the suppliers asked for a price on
 each, their offers side by side, an award that says who supplies what, and the orders that award issues with what is delivered and
 invoiced against them ([wiki/building-procurement.md](../wiki/building-procurement.md)). It needs the Projects and the Suppliers module.
@@ -1164,6 +1230,9 @@ flowchart LR
 | `building.supplier_documents` | A paper a supplier gave the company: supplier, kind, title, reference, issuer, issue day, expiry day (the last valid day), notes, the file (path, name, type, size) and `alerted` (how far `SupplierDocumentWatch` went: 0 to 3 for the 60, 30 and 15-day lines, 4 once ended) | `(tenantId, supplierId)`; `(tenantId, expiresOn)` |
 | `building.quality_templates` | A company's list of points to inspect: name, kind (checklist, hidden work), description, `items[]` (id, text, photo required) | `(tenantId, name)` |
 | `building.quality_checks` | A project's inspections: number (`FV-001`), title, kind, status (open, signed off), the template it came from, place, phase, inspector (employee), day, `items[]` (id, text, photo required, result, note, the issue raised), notes, who signed off and when, `corrections[]` (who, when, why, the points changed) | `(tenantId, projectId, date)` |
+| `building.walkthroughs` | A project's snag list: number (`VS-001`), kind (internal, joint; fixed when made), title, the day of the visit, participants, notes, and for a joint list the client's page (`clientToken`, when and by whom it was turned on). Its items are the project's issues that name it (`site_issues.walkthroughId`) | `(tenantId, projectId, date desc)`; unique partial `clientToken` |
+| `building.handovers` | A project's handover record: number (`AR-001`), kind (provisional, definitive), the day, who received it for the client and who handed it over, reservations, what was delivered, the warranty in months, notes, and once signed the `signature` (both names and drawn PNGs, who signed and when, the proof, the pending items agreed, the reason critical items were left open). A signed record is never replaced or deleted | `(tenantId, projectId, date desc)` |
+| `building.dossier_items` | A paper of a project's final dossier: title, category, whether it is required, the supplier who gives it, the day it was received, notes and its file (name, type, size, stored name) | `(tenantId, projectId, createdAt)` |
 | `building.purchase_packages` | A project's package of lines to buy: number (`PC-001`), name, kind (goods and materials, or a subcontract), the day it is needed, `items[]` (id, description, quantity, unit, budget price per unit, the contract line it buys), notes, the `award` (who supplies each item, the total, who proposed and decided it, `PROPOSED`/`APPROVED`, the expired papers acknowledged, a rejection with its reason), `activityId` (the plan activity it supplies), `deadlineAlert` (the award day, or `started`, and how far the watch has told it) | `(tenantId, projectId, createdAt)` |
 | `building.price_requests` | One supplier asked for a price on one package: when and by whom, status (asked, received, declined), the offer (a price per item, lead time, validity, exclusions, notes, and whether the team typed it or the supplier from their own link) or the reason for declining | unique `(tenantId, packageId, supplierId)`, `(tenantId, supplierId)` |
 | `building.purchase_orders` | An award's order to one supplier: number (`EC-001`), the package, `lines[]` (item, quantity, unit, unit price), status (open, closed, cancelled), stage (ordered, drawings, measures check, manufacturing, dispatched), expected and installed days, `deliveries[]` (date, reference, lines delivered), `invoices[]` (number, normalised `key`, date, amount), `lateAlertedFor` (the expected day the watch told the team about) | `(tenantId, projectId, issuedAt)`, `(tenantId, packageId)`, `(tenantId, supplierId, invoices.key)`, `(tenantId, status, expectedOn)` |

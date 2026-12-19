@@ -208,6 +208,10 @@ data class SiteIssue(
     /** The quality check point this non-conformity was raised from ([checkItemId] says which), when it came from one. */
     val checkId: ObjectId? = null,
     val checkItemId: String? = null,
+    /** The walkthrough this item was listed on, when it was: it is one item of that snag list. */
+    val walkthroughId: ObjectId? = null,
+    /** A critical item has to be closed before the work is handed over, unless an admin decides otherwise on the record. */
+    val critical: Boolean = false,
     val resolvedAt: Instant? = null,
     val closedAt: Instant? = null,
     val history: List<IssueEvent> = emptyList(),
@@ -216,6 +220,9 @@ data class SiteIssue(
     val updatedAt: Instant,
 ) {
     val isOpen: Boolean get() = status == IssueStatus.OPEN || status == IssueStatus.IN_PROGRESS
+
+    /** Critical and not closed yet: a fixed item still waits for the team (or the client) to check it. */
+    val blocksHandover: Boolean get() = critical && status != IssueStatus.CLOSED
 
     fun isOverdue(today: LocalDate): Boolean = isOpen && dueDate != null && dueDate < today
 }
