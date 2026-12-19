@@ -232,6 +232,10 @@ object DomainEventTypes {
     /** The client's page was turned on or off, its link renewed, or its budget shown or hidden (`action`). */
     const val PROJECT_SHARE_CHANGED = "project.share_changed"
     const val PROJECT_RETENTION_INVOICED = "project.retention_invoiced"
+    /** A joint snag list's page for the client was turned on or off, or its link renewed (`action`, with the list's `number` and `title`). */
+    const val PROJECT_SNAGS_SHARE_CHANGED = "project.snags_share_changed"
+    /** A handover was signed on the screen (`handoverNumber`, `kind`, whether critical items were left open on an administrator's say-so, and how many `pendingItems` were agreed). */
+    const val PROJECT_HANDOVER_SIGNED = "project.handover_signed"
     const val SITE_LOG_UPDATED = "site_log.updated"
     const val SITE_LOG_DELETED = "site_log.deleted"
     const val SITE_PHOTO_ADDED = "site_photo.added"

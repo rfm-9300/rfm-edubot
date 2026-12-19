@@ -18,7 +18,9 @@ import org.bson.types.ObjectId
 
 /**
  * Issues on site (punch items, defects, safety), numbered per company, with the history of their status. The
- * supplier an issue is assigned to can start it or say it is fixed from their link; closing it stays with the team.
+ * supplier an issue is assigned to can start it or say it is fixed from their link; closing it stays with the team,
+ * except on a joint walkthrough's list, where the client says from theirs that a fixed item is right or not
+ * ([WalkthroughService.decideByClient]). An item can be on one walkthrough's snag list and marked critical.
  */
 class SiteIssueService(private val records: BuildingRecords) {
     /** [from] says which point of a quality check it is the non-conformity of, when it is one. */
@@ -133,6 +135,12 @@ class SiteIssueService(private val records: BuildingRecords) {
             else -> employeeId to supplierId
         }
         val dueDate = date(draft.dueDate, base.dueDate, "dueDate").orElse { return it }
+        // A snag item belongs to one walkthrough of its own project; a blank id takes it off the list.
+        val walkthroughId = when (val raw = draft.walkthroughId?.trim()) {
+            null -> base.walkthroughId
+            "" -> null
+            else -> objectIdOrNull(raw)?.takeIf { id -> records.walkthroughs.findById(id)?.projectId == project.id } ?: return Parsed.Bad("walkthrough_not_found")
+        }
         return Parsed.Good(
             base.copy(
                 title = title,
@@ -145,6 +153,8 @@ class SiteIssueService(private val records: BuildingRecords) {
                 employeeId = employee,
                 supplierId = supplier,
                 dueDate = dueDate,
+                walkthroughId = walkthroughId,
+                critical = draft.critical ?: base.critical,
             ),
         )
     }

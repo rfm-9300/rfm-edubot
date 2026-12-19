@@ -860,6 +860,8 @@ html[data-theme="dark"] .drawer__eyebrow { color: var(--accent); }
 .form__grid--3 { grid-template-columns: 1fr 1fr 1fr; }
 .form__row { display: flex; flex-direction: column; gap: 6px; }
 .form__row[hidden], .form__grid[hidden] { display: none; }
+/* A button's own display would otherwise win over the hidden attribute. */
+.btn[hidden] { display: none; }
 .form__row--full { grid-column: 1 / -1; }
 .form__row-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 @media (max-width: 560px) {
@@ -2969,6 +2971,27 @@ html[data-layout="minimal"] .compare tfoot td { padding: 11px 16px; }
 .file-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); }
 .file-row__name { min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
 .file-row__size { display: block; color: var(--ink-mute); font-size: 12px; font-weight: 600; }
+
+/* The dossier's categories are tables one under the other: the same column widths in each, so State and File line up. */
+.tbl--dossier { table-layout: fixed; }
+.tbl--dossier th:nth-child(2) { width: 24%; }
+.tbl--dossier th:nth-child(3) { width: 28%; }
+.tbl--dossier td { overflow-wrap: anywhere; }
+
+/* A signature: the pad it is drawn on and the pictures of a signed record. Both are paper in either theme, with the document ink, because the
+   picture is printed on white: what is drawn is what the PDF shows. */
+.sigpad { max-width: 640px; }
+.sigpad__canvas { display: block; width: 100%; height: 160px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--doc-page); color: var(--doc-page-ink); cursor: crosshair; touch-action: none; }
+.sigpad__canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sigpad__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.sigpad__hint { color: var(--ink-mute); font-size: 12px; }
+.sigview { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 12px; }
+.sigview__fig { display: grid; gap: 8px; margin: 0; }
+.sigview__img { display: block; width: 100%; height: 120px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--doc-page); object-fit: contain; }
+.sigview__img:not([src]) { visibility: hidden; }
+.sigview__paper { display: flex; align-items: center; justify-content: center; height: 120px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); color: var(--ink-mute); font-size: 12.5px; text-align: center; }
+.sigview__name { display: grid; color: var(--ink); font-size: 13.5px; font-weight: 700; }
+.sigview__role { color: var(--ink-mute); font-size: 12px; font-weight: 600; }
 .panel__body > .gantt { margin: -4px -16px; }
 @media (max-width: 560px) {
   .gantt { --gantt-label: minmax(96px, 128px); }

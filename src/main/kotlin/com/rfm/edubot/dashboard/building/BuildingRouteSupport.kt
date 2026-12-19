@@ -6,6 +6,9 @@ import com.rfm.edubot.building.BuildingDocument
 import com.rfm.edubot.building.BuildingDocuments
 import com.rfm.edubot.building.BuildingRecords
 import com.rfm.edubot.building.ChangeOrderService
+import com.rfm.edubot.building.DossierService
+import com.rfm.edubot.building.DossierStore
+import com.rfm.edubot.building.HandoverService
 import com.rfm.edubot.building.MeasurementService
 import com.rfm.edubot.building.Outcome
 import com.rfm.edubot.building.PhotoStore
@@ -15,6 +18,7 @@ import com.rfm.edubot.building.ProjectCostsService
 import com.rfm.edubot.building.ProjectReportService
 import com.rfm.edubot.building.ProjectService
 import com.rfm.edubot.building.QualityService
+import com.rfm.edubot.building.WalkthroughService
 import com.rfm.edubot.building.SiteDiaryService
 import com.rfm.edubot.building.SiteIssueService
 import com.rfm.edubot.building.SitePhotoService
@@ -56,6 +60,7 @@ internal class TenantBuilding(private val mongo: MongoModule, val ctx: Dashboard
     val stamp = Stamp(ctx.user?.email ?: OPERATOR, SystemClock.now(), tenant.zone())
     val store = PhotoStore(storagePath)
     private val documentStore = SupplierDocumentStore(storagePath)
+    private val dossierStore = DossierStore(storagePath)
 
     val projects: ProjectService get() = ProjectService(records, store)
     val photos: SitePhotoService get() = SitePhotoService(records, store)
@@ -70,6 +75,9 @@ internal class TenantBuilding(private val mongo: MongoModule, val ctx: Dashboard
     val tasks: TaskService get() = TaskService(records)
     val meetings: MeetingService get() = MeetingService(records)
     val quality: QualityService get() = QualityService(records)
+    val walkthroughs: WalkthroughService get() = WalkthroughService(records)
+    val handovers: HandoverService get() = HandoverService(records)
+    val dossier: DossierService get() = DossierService(records, dossierStore)
     val procurement: ProcurementService get() = ProcurementService(records)
     val supplierDocuments: SupplierDocumentService get() = SupplierDocumentService(records, documentStore)
 

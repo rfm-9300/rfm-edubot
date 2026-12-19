@@ -293,6 +293,14 @@ internal data class IssueDto(
     val checkId: String?,
     val checkNumber: String?,
     val checkTitle: String?,
+    /** The walkthrough whose snag list the issue is on, while that walkthrough exists. */
+    val walkthroughId: String?,
+    val walkthroughNumber: String?,
+    val walkthroughKind: String?,
+    /** The list's page for the client is on, so the client sees this item and its photos. */
+    val walkthroughShared: Boolean,
+    /** Has to be closed before the work is handed over. */
+    val critical: Boolean,
     val resolvedAt: String?,
     val closedAt: String?,
     val history: List<IssueEventDto>,

@@ -131,12 +131,12 @@ function ganttHtml(rows, headLabel) {
  * A Building list panel: like crmPanel, with the table as cards on a phone (`.tbl--stack`, cells carry their
  * data-label) and, in place of a table, any [body] (the timeline).
  */
-function bldPanel({ title, tag = null, views = '', tools = '', head = '', rows = '', empty = '', emptyDesc = '', body = '' }) {
+function bldPanel({ title, tag = null, views = '', tools = '', head = '', rows = '', empty = '', emptyDesc = '', body = '', tableClass = '' }) {
   const headTools = views ? `<div class="panel__views">${views}</div>` : (tools ? `<div class="panel__tools">${tools}</div>` : '');
   const filters = views && tools ? `<div class="panel__filters">${tools}</div>` : '';
   const cols = (String(head).match(/<th/g) || []).length || 1;
   const emptyHtml = `<div class="empty"><p class="empty__title">${escapeHTML(empty)}</p>${emptyDesc ? `<p class="empty__desc">${escapeHTML(emptyDesc)}</p>` : ''}</div>`;
-  const content = body || `<div class="tbl-wrap"><table class="tbl tbl--stack"><thead>${head}</thead><tbody>${rows || `<tr><td colspan="${cols}">${emptyHtml}</td></tr>`}</tbody></table></div>`;
+  const content = body || `<div class="tbl-wrap"><table class="tbl tbl--stack${tableClass ? ` ${tableClass}` : ''}"><thead>${head}</thead><tbody>${rows || `<tr><td colspan="${cols}">${emptyHtml}</td></tr>`}</tbody></table></div>`;
   return `<div class="panel">
     <div class="panel__head"><h2 class="panel__title">${escapeHTML(title)}${tag != null ? ` <span class="tag">${escapeHTML(String(tag))}</span>` : ''}</h2>${headTools}</div>
     ${filters}

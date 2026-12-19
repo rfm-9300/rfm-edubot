@@ -8,6 +8,7 @@ const NOTIFICATION_TONES = {
   change_order_decided: n => (n.params?.decision === 'REJECTED' ? 'warn' : 'ok'),
   measurement_decided: n => (n.params?.decision === 'DISPUTED' ? 'warn' : 'ok'),
   site_issue_supplier: n => (n.params?.to === 'RESOLVED' ? 'ok' : 'info'),
+  site_issue_client: n => (n.params?.decision === 'REOPENED' ? 'warn' : 'ok'),
   task_escalated: 'bad',
   supplier_document_expiring: 'warn', supplier_document_expired: 'bad',
   procurement_approval_needed: 'warn', procurement_offer_received: 'ok', procurement_offer_declined: 'warn', procurement_order_late: 'bad',
@@ -94,6 +95,7 @@ function notificationText(n) {
     case 'change_order_decided': return { title: kind(p.decision === 'REJECTED' ? 'change_order_rejected' : 'change_order_approved'), detail: line(p.title, p.project) };
     case 'measurement_decided': return { title: kind(p.decision === 'DISPUTED' ? 'measurement_disputed' : 'measurement_approved'), detail: p.project || '' };
     case 'site_issue_supplier': return { title: kind(p.to === 'RESOLVED' ? 'site_issue_fixed' : 'site_issue_started'), detail: line(p.title, p.project) };
+    case 'site_issue_client': return { title: kind(p.decision === 'REOPENED' ? 'site_issue_client_reopened' : 'site_issue_client_accepted'), detail: line(p.title, p.project, p.list) };
     case 'task_escalated': return { title: kind('task_escalated'), detail: line(p.title, p.project, p.owner) };
     case 'supplier_document_expiring':
     case 'supplier_document_expired': return { title: kind(n.kind), detail: line(p.title, p.supplier) };

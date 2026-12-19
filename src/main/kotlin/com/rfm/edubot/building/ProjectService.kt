@@ -125,6 +125,7 @@ class ProjectService(private val records: BuildingRecords, private val store: Ph
         val project = records.projects.findById(id) ?: return Outcome.NotFound
         if (records.measurements.count(project.id) > 0) return conflict("in_use")
         if (records.purchaseOrders.hasLive(project.id)) return conflict("has_purchases")
+        if (records.handovers.hasSigned(project.id)) return conflict("has_handover")
         records.logs.deleteForProject(project.id)
         records.issues.deleteForProject(project.id)
         records.changes.deleteForProject(project.id)
@@ -133,6 +134,9 @@ class ProjectService(private val records: BuildingRecords, private val store: Ph
         records.tasks.deleteForProject(project.id)
         records.meetings.deleteForProject(project.id)
         records.qualityChecks.deleteForProject(project.id)
+        records.walkthroughs.deleteForProject(project.id)
+        records.handovers.deleteForProject(project.id)
+        records.dossier.deleteForProject(project.id)
         records.priceRequests.deleteForProject(project.id)
         records.purchaseOrders.deleteForProject(project.id)
         records.purchasePackages.deleteForProject(project.id)

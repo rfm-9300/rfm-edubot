@@ -29,6 +29,7 @@ import com.rfm.edubot.dashboard.building.measurementApprovalRoutes
 import com.rfm.edubot.dashboard.building.mySitesRoutes
 import com.rfm.edubot.dashboard.building.projectShareRoutes
 import com.rfm.edubot.dashboard.building.shareEmailRoutes
+import com.rfm.edubot.dashboard.building.snagShareRoutes
 import com.rfm.edubot.dashboard.building.supplierIssueRoutes
 import com.rfm.edubot.dashboard.dashboardAccountRoutes
 import com.rfm.edubot.dashboard.dashboardCompanyRoutes
@@ -153,6 +154,7 @@ internal fun Routing.installRoutes(s: AppServices) {
     changeApprovalRoutes(s.mongo, s.tenants) { s.runtimeConfig.get().pdfStoragePath }
     measurementApprovalRoutes(s.mongo, s.tenants) { s.runtimeConfig.get().pdfStoragePath }
     supplierIssueRoutes(s.mongo, s.tenants) { s.runtimeConfig.get().pdfStoragePath }
+    snagShareRoutes(s.mongo, s.tenants) { s.runtimeConfig.get().pdfStoragePath }
     dashboardRoutes(
         mongo = s.mongo,
         tenantRepository = s.tenants,

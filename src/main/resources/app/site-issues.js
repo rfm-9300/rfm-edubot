@@ -13,7 +13,7 @@ function issueRowHtml(i) {
     <td class="name long"><div class="tbl__title"><span>${escapeHTML(i.title)}</span><span class="tbl__aside">${issueStatusPill(i.status, i.overdue)}</span></div><div class="sub">${escapeHTML([i.number, i.location].filter(Boolean).join(' · '))}</div></td>
     <td class="long"${cellLabel(BLD.thProject)}>${escapeHTML(i.projectName)}</td>
     <td${cellLabel(BLD.thKind)}>${escapeHTML(issueKindLabel(i.kind))}</td>
-    <td${cellLabel(BLD.thPriority)}>${issuePriorityPill(i.priority)}</td>
+    <td${cellLabel(BLD.thPriority)}><div class="tbl__pills">${issuePriorityPill(i.priority)}${i.critical ? bldPill(sgT('critical'), 'bad') : ''}</div></td>
     <td${cellLabel(BLD.thAssignee)}>${escapeHTML(i.assigneeName || '—')}</td>
     <td class="mono nowrap"${cellLabel(BLD.thDue)}>${escapeHTML(i.dueDate ? fmtDay(i.dueDate) : '—')}${i.dueDate && (i.status === 'OPEN' || i.status === 'IN_PROGRESS') ? `<div class="sub">${escapeHTML(relDay(i.dueDate))}</div>` : ''}</td>
     <td class="tbl__stack-hide"${cellLabel(BLD.thStatus)}>${issueStatusPill(i.status, i.overdue)}</td>
@@ -64,7 +64,8 @@ function assigneeOptions(employees, suppliers, issue, none = BLD.issueNobody) {
     ${suppliers.length ? `<optgroup label="${escapeHTML(labels.suppliers)}">${suppliers.map(s => option('s', s)).join('')}</optgroup>` : ''}`;
 }
 
-// `opts.projectId` starts a new issue on that project.
+// `opts.projectId` starts a new issue on that project; `opts.walkthroughId` puts it on that snag list, and the form then offers to
+// save it and open another, so a walk through the work can list one item after the other.
 async function openIssueForm(issue = null, opts = {}) {
   await ensureBuildingProjects().catch(() => {});
   const [employees, suppliers] = await Promise.all([
@@ -89,12 +90,14 @@ async function openIssueForm(issue = null, opts = {}) {
       <div class="form__row"><label class="lbl" for="is-phase">${escapeHTML(BLD.thPhase)} <span class="opt">${escapeHTML(STR.optional)}</span></label><select class="sel" id="is-phase"><option value="">—</option></select></div>
       ${employees.length || suppliers.length ? `<div class="form__row"><label class="lbl" for="is-assignee">${escapeHTML(BLD.thAssignee)} <span class="opt">${escapeHTML(STR.optional)}</span></label><select class="sel" id="is-assignee">${assigneeOptions(employees, suppliers, issue)}</select></div>` : ''}
       <div class="form__row"><label class="lbl" for="is-due">${escapeHTML(BLD.thDue)} <span class="opt">${escapeHTML(STR.optional)}</span></label><input class="inp inp--mono" id="is-due" type="date" value="${escapeHTML(i.dueDate || '')}" /></div>
+      <div class="form__row" data-is-list-row hidden><label class="lbl" for="is-list">${escapeHTML(sgT('issueForm.list'))} <span class="opt">${escapeHTML(STR.optional)}</span></label><select class="sel" id="is-list"><option value="">—</option></select></div>
+      <div class="form__row"><label class="form__check"><input type="checkbox" id="is-critical"${i.critical ? ' checked' : ''} /> ${escapeHTML(sgT('issueForm.critical'))}</label><p class="hint">${escapeHTML(sgT('issueForm.criticalHint'))}</p></div>
       <div class="form__row form__row--full"><label class="lbl" for="is-desc">${escapeHTML(BLD.formDescription)} <span class="opt">${escapeHTML(STR.optional)}</span></label>
         <textarea class="txt" id="is-desc" maxlength="4000">${escapeHTML(i.description || '')}</textarea></div>
     </div>
     <div class="form__row"><div class="form__row-head"><span class="lbl">${escapeHTML(bt('tab.photos'))}</span><div class="actions"><button class="btn btn--sm btn--ghost" type="button" data-issue-photos>${escapeHTML(BLD.photosAdd)}</button></div></div>
-      <p class="hint" data-issue-queued>${escapeHTML(BLD.issuePhotosHint)}</p></div>
-    <div class="drawer__foot"><button class="btn btn--ghost" type="button" data-close>${escapeHTML(BLD.cancel)}</button><button class="btn btn--accent" type="submit">${escapeHTML(issue ? BLD.save : BLD.issueSave)}</button></div>`;
+      <p class="hint" data-issue-queued></p></div>
+    <div class="drawer__foot"><button class="btn btn--ghost" type="button" data-close>${escapeHTML(BLD.cancel)}</button>${!issue && opts.walkthroughId ? `<button class="btn" type="submit" data-issue-again>${escapeHTML(sgT('issueForm.saveAgain'))}</button>` : ''}<button class="btn btn--accent" type="submit">${escapeHTML(issue ? BLD.save : BLD.issueSave)}</button></div>`;
   const loadPhases = async id => {
     const box = $('#is-phase', form);
     box.innerHTML = '<option value="">—</option>';
@@ -104,15 +107,43 @@ async function openIssueForm(issue = null, opts = {}) {
       box.innerHTML += project.phases.map(ph => `<option value="${escapeHTML(ph.id)}"${ph.id === i.phaseId ? ' selected' : ''}>${escapeHTML(ph.name)}</option>`).join('');
     } catch { /* no phases to offer */ }
   };
+  // What the form says about photos: whether the client sees them depends on the list the item is put on.
+  const showQueued = () => {
+    const shared = $('#is-list', form)?.selectedOptions[0]?.dataset.shared === 'true';
+    $('[data-issue-queued]', form).textContent = queued.length ? bt('photos.queued', { n: queued.length }) : shared ? sgT('issueForm.photosShared') : BLD.issuePhotosHint;
+  };
+  // The project's snag lists to put the item on: offered when it has any. Until they are known the item keeps the list it is on.
+  let listsKnown = false;
+  const loadLists = async id => {
+    const box = $('#is-list', form);
+    const row = $('[data-is-list-row]', form);
+    box.innerHTML = '<option value="">—</option>';
+    row.hidden = true;
+    listsKnown = false;
+    showQueued();
+    if (!id) return;
+    try {
+      const { walkthroughs } = await api(`/app/api/building/projects/${encodeURIComponent(id)}/walkthroughs`);
+      if (!walkthroughs.length) return;
+      const current = i.walkthroughId || opts.walkthroughId || '';
+      box.innerHTML += walkthroughs.map(w => `<option value="${escapeHTML(w.id)}" data-shared="${w.shared}"${w.id === current ? ' selected' : ''}>${escapeHTML(`${w.number} · ${w.title}`)}</option>`).join('');
+      row.hidden = false;
+      listsKnown = true;
+    } catch { /* no lists to offer */ }
+    showQueued();
+  };
   loadPhases(projectId);
-  $('#is-project', form)?.addEventListener('change', e => loadPhases(e.target.value));
+  loadLists(projectId);
+  $('#is-list', form).addEventListener('change', showQueued);
+  $('#is-project', form)?.addEventListener('change', e => { loadPhases(e.target.value); loadLists(e.target.value); });
   $('[data-issue-photos]', form).addEventListener('click', async () => {
     queued.push(...await pickPhotoFiles());
-    $('[data-issue-queued]', form).textContent = queued.length ? bt('photos.queued', { n: queued.length }) : BLD.issuePhotosHint;
+    showQueued();
   });
   bindDrawerClose(form);
   form.addEventListener('submit', async e => {
     e.preventDefault();
+    const again = e.submitter?.hasAttribute('data-issue-again') === true;
     const target = issue ? issue.projectId : $('#is-project', form).value;
     if (!target) return toast(BLD.chooseProject);
     const title = $('#is-title', form).value.trim();
@@ -126,19 +157,33 @@ async function openIssueForm(issue = null, opts = {}) {
       phaseId: $('#is-phase', form).value,
       dueDate: $('#is-due', form).value,
       description: $('#is-desc', form).value,
+      critical: $('#is-critical', form).checked,
     };
+    // Until the project's lists are known a new item keeps the one it was started on, unless the project was changed meanwhile.
+    if (listsKnown) payload.walkthroughId = $('#is-list', form).value;
+    else if (!issue && opts.walkthroughId && target === projectId) payload.walkthroughId = opts.walkthroughId;
     if ($('#is-assignee', form)) Object.assign(payload, { employeeId: assignee.startsWith('e:') ? assignee.slice(2) : '', supplierId: assignee.startsWith('s:') ? assignee.slice(2) : '' });
     if (!issue) payload.projectId = target;
-    const btn = $('button[type=submit]', form);
-    btn.disabled = true;
+    const buttons = $$('button[type=submit]', form);
+    buttons.forEach(b => { b.disabled = true; });
     try {
       const saved = await api(issue ? `/app/api/building/issues/${encodeURIComponent(issue.id)}` : '/app/api/building/issues', { method: issue ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
       if (queued.length) await uploadProjectPhotos(target, queued, { issueId: saved.id, shared: 'false' });
       toast(issue ? BLD.issueUpdated : BLD.issueSaved);
-      closeDrawer();
       refreshBuildingPage();
+      // Walking the work: the form stays for the next item, on the same list, with what the walk shares kept.
+      if (again) {
+        ['#is-title', '#is-desc', '#is-due'].forEach(selector => { $(selector, form).value = ''; });
+        $('#is-critical', form).checked = false;
+        queued.length = 0;
+        showQueued();
+        buttons.forEach(b => { b.disabled = false; });
+        $('#is-title', form).focus();
+        return;
+      }
+      closeDrawer();
     } catch (err) {
-      btn.disabled = false;
+      buttons.forEach(b => { b.disabled = false; });
       toast(buildingErrorText(err, BLD.saveFailed));
     }
   });
@@ -179,9 +224,17 @@ function supplierLinkPanel(issue) {
 
 // One step of an issue's status history: who, how (the supplier's link) and from where, and the note.
 function issueStepDetail(h) {
-  const parts = [h.by, h.via === 'SUPPLIER_LINK' ? BLD.issueViaLink : '', h.note];
-  if (h.via === 'SUPPLIER_LINK' && (h.ip || h.device)) parts.push(bt('proofLine', { ip: h.ip || '—', device: deviceLabel(h.device) || '—' }));
+  const viaLink = h.via === 'SUPPLIER_LINK' || h.via === 'CLIENT_LINK';
+  const parts = [h.by, h.via === 'SUPPLIER_LINK' ? BLD.issueViaLink : h.via === 'CLIENT_LINK' ? sgT('item.viaClient') : '', h.note];
+  if (viaLink && (h.ip || h.device)) parts.push(bt('proofLine', { ip: h.ip || '—', device: deviceLabel(h.device) || '—' }));
   return parts.filter(Boolean).join(' · ');
+}
+
+// The snag list an issue is on: a link to it, unless the trail already goes there.
+function issueListLink(issue) {
+  const text = issue.walkthroughNumber || '';
+  if (linksBackTo(`walkthrough:${issue.walkthroughId}`)) return escapeHTML(text);
+  return `<button class="record-fields__link" type="button" data-issue-list aria-label="${escapeHTML(STR.detailOpenRecordAria({ name: text }))}">${escapeHTML(text)}</button>`;
 }
 
 // Where an issue was raised from, when it came from a quality check: a link back to the check, unless the trail already goes there.
@@ -202,13 +255,16 @@ async function openIssueDetail(id) {
     if (body.isConnected) draw();
     refreshBuildingPage();
   };
+  // A reopened item says why: the team reading its history, and the supplier fixing it again, need to know what was wrong.
+  let reopening = false;
   const draw = () => {
     const projectLink = !linksBackTo(`project:${issue.projectId}`);
     body.innerHTML = `
       ${recordFieldsHtml([
         [BLD.thStatus, issueStatusPill(issue.status, issue.overdue)],
-        [BLD.thPriority, issuePriorityPill(issue.priority)],
+        [BLD.thPriority, `${issuePriorityPill(issue.priority)}${issue.critical ? ` ${bldPill(sgT('critical'), 'bad')}` : ''}`],
         [BLD.project, docClientHtml(issue.projectName, projectLink)],
+        issue.walkthroughId ? [sgT('issueForm.list'), issueListLink(issue)] : null,
         [BLD.thKind, escapeHTML(issueKindLabel(issue.kind))],
         issue.location ? [BLD.issueLocation, escapeHTML(issue.location)] : null,
         issue.phaseName ? [BLD.thPhase, escapeHTML(issue.phaseName)] : null,
@@ -220,12 +276,17 @@ async function openIssueDetail(id) {
       ${textPanel(BLD.formDescription, issue.description)}
       <section class="panel"><header class="panel__head"><h2 class="panel__title">${escapeHTML(bt('tab.photos'))} <span class="tag">${issue.photos.length}</span></h2>
         <div class="panel__tools"><button class="btn btn--sm btn--ghost" type="button" data-issue-add-photos>${escapeHTML(BLD.photosAdd)}</button></div></header>
-        <div class="panel__body">${issue.photos.length ? photoGridHtml(issue.photos) : `<p class="dash-empty">${escapeHTML(BLD.issueNoPhotos)}</p>`}</div></section>
+        <div class="panel__body">${issue.photos.length ? photoGridHtml(issue.photos, { flags: !issue.walkthroughShared }) : `<p class="dash-empty">${escapeHTML(BLD.issueNoPhotos)}</p>`}
+          ${issue.photos.length && issue.walkthroughShared ? `<p class="hint">${escapeHTML(sgT('item.photosShared'))}</p>` : ''}</div></section>
       <section class="panel"><header class="panel__head"><h2 class="panel__title">${escapeHTML(BLD.issueHistory)}</h2></header>
         <ul class="worklist worklist--wrap">${[...issue.history].reverse().map(h => `<li><button class="worklist__item" type="button" disabled data-tone="${{ CLOSED: 'ok', RESOLVED: 'accent', IN_PROGRESS: 'info' }[h.to] || 'warn'}"><span class="worklist__dot"></span>
           <span class="worklist__main"><span class="worklist__title">${escapeHTML(h.from ? bt('issueMoved', { from: issueStatusLabel(h.from), to: issueStatusLabel(h.to) }) : BLD.issueCreated)}</span><span class="worklist__detail">${escapeHTML(issueStepDetail(h))}</span></span>
           <span class="worklist__side"><span class="worklist__when">${escapeHTML(fmtDate(h.at))}</span></span></button></li>`).join('')}</ul></section>
       ${supplierLinkPanel(issue)}
+      ${reopening ? `<section class="panel"><header class="panel__head"><h2 class="panel__title">${escapeHTML(sgT('reopen.title', { number: issue.number }))}</h2></header><div class="panel__body">
+        <div class="form__row"><label class="lbl" for="is-reopen-note">${escapeHTML(sgT('reopen.note'))} <span class="opt">${escapeHTML(STR.optional)}</span></label>
+          <textarea class="txt" id="is-reopen-note" maxlength="1000" placeholder="${escapeHTML(sgT('reopen.notePh'))}"></textarea></div>
+        <div class="actions"><button class="btn btn--sm btn--primary" type="button" data-issue-reopen-go>${escapeHTML(BLD.issueReopen)}</button><button class="btn btn--sm btn--ghost" type="button" data-issue-reopen-cancel>${escapeHTML(BLD.cancel)}</button></div></div></section>` : ''}
       ${docFootHtml(`
         <button class="btn btn--sm btn--ghost" type="button" data-issue-delete>${escapeHTML(BLD.delete)}</button>
         <button class="btn btn--sm btn--ghost" type="button" data-issue-edit>${escapeHTML(BLD.edit)}</button>
@@ -248,9 +309,16 @@ async function openIssueDetail(id) {
       openFrom(here, () => openProjectDrawer(issue.projectId, 'issues'));
     });
     $('[data-issue-check]', body)?.addEventListener('click', () => openFrom(here, () => openCheckById(issue.checkId)));
+    $('[data-issue-list]', body)?.addEventListener('click', () => openFrom(here, () => openWalkthroughById(issue.walkthroughId)));
     $('[data-issue-edit]', body).addEventListener('click', () => openFrom(here, () => openIssueForm(issue)));
     $('[data-issue-add-photos]', body).addEventListener('click', () => addPhotosTo(issue.projectId, { issueId: issue.id, shared: 'false' }, reload));
     $$('[data-issue-status]', body).forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.issueStatus === 'OPEN' && (issue.status === 'RESOLVED' || issue.status === 'CLOSED')) {
+        reopening = true;
+        draw();
+        $('#is-reopen-note', body)?.focus();
+        return;
+      }
       b.disabled = true;
       try {
         issue = await api(`/app/api/building/issues/${encodeURIComponent(issue.id)}`, { method: 'PATCH', body: JSON.stringify({ status: b.dataset.issueStatus }) });
@@ -259,6 +327,19 @@ async function openIssueDetail(id) {
         refreshBuildingPage();
       } catch (err) { b.disabled = false; toast(buildingErrorText(err, BLD.saveFailed)); }
     }));
+    $('[data-issue-reopen-cancel]', body)?.addEventListener('click', () => { reopening = false; draw(); });
+    $('[data-issue-reopen-go]', body)?.addEventListener('click', async e => {
+      const go = e.currentTarget;
+      go.disabled = true;
+      try {
+        const note = $('#is-reopen-note', body).value.trim();
+        issue = await api(`/app/api/building/issues/${encodeURIComponent(issue.id)}`, { method: 'PATCH', body: JSON.stringify({ status: 'OPEN', note }) });
+        reopening = false;
+        toast(bt('issueNow', { status: issueStatusLabel(issue.status) }));
+        draw();
+        refreshBuildingPage();
+      } catch (err) { go.disabled = false; toast(buildingErrorText(err, BLD.saveFailed)); }
+    });
     $('[data-issue-delete]', body).addEventListener('click', async () => {
       if (!await confirmDialog({ title: bt('issueDeleteTitle', { number: issue.number }), body: BLD.issueDeleteBody, okLabel: BLD.delete })) return;
       try {

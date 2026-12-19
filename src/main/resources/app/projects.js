@@ -111,7 +111,7 @@ const projectCostsOn = () => hasModule('payments') || hasModule('timesheets') ||
 async function loadProjectRecord(id) {
   const base = '/app/api/building';
   const q = `projectId=${encodeURIComponent(id)}`;
-  const [project, diary, photos, issues, changes, measurements, costs, reports] = await Promise.all([
+  const [project, diary, photos, issues, changes, measurements, costs, reports, snags, handovers, dossier] = await Promise.all([
     api(`${base}/projects/${encodeURIComponent(id)}`),
     hasModule('site-diary') ? api(`${base}/diary?${q}`).catch(() => []) : [],
     api(`${base}/projects/${encodeURIComponent(id)}/photos`).catch(() => []),
@@ -120,8 +120,11 @@ async function loadProjectRecord(id) {
     hasModule('measurements') ? api(`${base}/measurements?${q}`).catch(() => []) : [],
     projectCostsOn() ? api(`${base}/projects/${encodeURIComponent(id)}/costs`).catch(() => null) : null,
     api(`${base}/projects/${encodeURIComponent(id)}/reports`).catch(() => []),
+    hasModule('site-issues') ? api(`${base}/projects/${encodeURIComponent(id)}/walkthroughs`).catch(() => undefined) : undefined,
+    api(`${base}/projects/${encodeURIComponent(id)}/handovers`).catch(() => undefined),
+    api(`${base}/projects/${encodeURIComponent(id)}/dossier`).catch(() => undefined),
   ]);
-  return { project, diary, photos, issues, changes, measurements, costs, reports };
+  return { project, diary, photos, issues, changes, measurements, costs, reports, snags, handovers, dossier };
 }
 
 async function openProjectDrawer(id, tab) {
@@ -137,6 +140,9 @@ async function openProjectDrawer(id, tab) {
   if (!record?.project) { closeDrawer({ dismissed: true }); return toast(STR.loadFailed); }
   const keep = projectRecord?.project?.id === id ? projectRecord.tab : null;
   projectRecord = { ...record, el: body, tab: tab || keep || 'schedule' };
+  sgAdopt(id, record.snags);
+  hoAdopt(id, record.handovers);
+  dzAdopt(id, record.dossier);
   $('#drawer-title').textContent = record.project.name;
   renderDrawerEyebrow(eyebrow(record.project));
   renderProjectRecord();
@@ -213,6 +219,8 @@ function projectTabs(r) {
   tabs.push(['reports', bt('tab.reports'), r.reports.length]);
   if (hasModule('site-issues')) tabs.push(['issues', labels['site-issues'], r.issues.filter(i => i.status === 'OPEN' || i.status === 'IN_PROGRESS').length]);
   if (hasModule('site-issues')) tabs.push(['quality', bt('quality.tab'), qcOpenCount(r)]);
+  if (hasModule('site-issues')) tabs.push(['snags', sgT('tab'), sgOpenCount(r)]);
+  tabs.push(['handover', hoT('tab'), hoTabCount(r)]);
   if (hasModule('suppliers')) tabs.push(['purchasing', bt('procurement.tab'), prcOpenCount(r)]);
   if (hasModule('change-orders')) tabs.push(['changes', labels['change-orders'], r.changes.length]);
   if (hasModule('measurements')) tabs.push(['measurements', labels.measurements, r.measurements.length]);
@@ -429,6 +437,8 @@ function projectPaneHtml(r) {
   if (r.tab === 'tasks') return projectTasksPane(r);
   if (r.tab === 'meetings') return projectMeetingsPane(r);
   if (r.tab === 'quality') return projectQualityPane(r);
+  if (r.tab === 'snags') return projectSnagsPane(r);
+  if (r.tab === 'handover') return projectHandoverPane(r);
   if (r.tab === 'purchasing') return projectPurchasingPane(r);
   if (r.tab === 'costs') return projectCostsPane(r);
   if (r.tab === 'reports') return projectReportsPane(r);
@@ -600,9 +610,21 @@ function renderProjectRecord(focusTab = false) {
   if (r.tab === 'tasks') wireProjectTasks(body, r);
   if (r.tab === 'meetings') wireProjectMeetings(body, r);
   if (r.tab === 'quality') wireProjectQuality(body, r);
+  if (r.tab === 'snags') wireProjectSnags(body, r);
+  if (r.tab === 'handover') wireProjectHandover(body, r);
   if (r.tab === 'purchasing') wireProjectPurchasing(body, r);
   if (r.tab === 'history') hydrateRecordHistory(body, projectTrailEntry(p, 'history'));
+  keepTabInView(body);
   if (focusTab) $('[data-record-tab].is-on', body)?.focus();
+}
+
+/** The strip of tabs scrolls sideways and a render puts it back at the start: bring the open tab, and its count, into view again. */
+function keepTabInView(body) {
+  const on = $('[data-record-tab].is-on', body);
+  const strip = on?.parentElement;
+  if (!strip) return;
+  const over = on.getBoundingClientRect().right - strip.getBoundingClientRect().right;
+  if (over > 0) strip.scrollLeft += over + 8;
 }
 
 function openProjectItem(ref) {
@@ -651,6 +673,9 @@ async function projectAct(kind) {
   if (kind === 'task') return openFromProject(() => openProjectTaskForm(p));
   if (kind === 'meeting') return openFromProject(() => openMeetingForm(p));
   if (kind === 'check') return openFromProject(() => openCheckForm(p));
+  if (kind === 'walkthrough') return openFromProject(() => openWalkthroughForm(p));
+  if (kind === 'handover') return openFromProject(() => openHandoverForm(p));
+  if (kind === 'paper') return openFromProject(() => openDossierForm(p));
   if (kind === 'templates') return openFromProject(() => openQualityTemplates(p));
   if (kind === 'package') return openFromProject(() => openPackageForm(p));
   if (kind === 'from-contract') return openFromProject(() => openFromContractForm(p));
