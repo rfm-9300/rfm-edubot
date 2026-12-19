@@ -176,7 +176,11 @@ function dashKpis(o, hidden) {
     if (o.cash) {
       const received = o.cash.collectedThisMonthCents || 0;
       const spent = o.payments.paidThisMonthCents || 0;
-      cells.push({ go: 'financeiro', label: STR.kpiNet, value: wholeCentsEUR(received - spent), meta: tApp('kpiInOut', { in: wholeCentsEUR(received), out: wholeCentsEUR(spent) }) });
+      cells.push({
+        go: 'financeiro', label: STR.kpiNet, value: wholeCentsEUR(received - spent),
+        valueTone: received > spent ? 'ok' : received < spent ? 'bad' : '',
+        meta: tApp('kpiInOut', { in: wholeCentsEUR(received), out: wholeCentsEUR(spent) }),
+      });
     } else {
       const overdue = (o.payments.overdueCents || 0) > 0;
       cells.push({ go: 'payments', label: STR.financePayable, value: wholeCentsEUR(o.payments.outstandingCents), meta: overdue ? tApp('kpiOverdue', { amount: wholeCentsEUR(o.payments.overdueCents) }) : '', metaTone: overdue ? 'bad' : '' });
@@ -218,12 +222,21 @@ function dashCashFlowCard(o) {
     const peak = Math.max(0, ...flow.map(m => Math.max(showIn ? m.inCents || 0 : 0, showOut ? m.outCents || 0 : 0))) / 100;
     const max = niceCeil(peak);
     const height = eur => (max > 0 ? Math.min(100, (eur / max) * 100) : 0).toFixed(1);
-    const legend = `<ul class="legend">${showIn ? `<li class="legend__item"><span class="legend__swatch" data-tone="accent"></span>${escapeHTML(STR.dashMoneyIn)}</li>` : ''}${showOut ? `<li class="legend__item"><span class="legend__swatch" data-tone="muted"></span>${escapeHTML(STR.dashMoneyOut)}</li>` : ''}</ul>`;
-    const describe = m => [monthLabel(m.month, true), showIn ? `${STR.dashMoneyIn} ${centsEUR(m.inCents)}` : '', showOut ? `${STR.dashMoneyOut} ${centsEUR(m.outCents)}` : ''].filter(Boolean).join(' · ');
-    const cols = flow.map(m => `<div class="bars__pair" title="${escapeHTML(describe(m))}">${showIn ? `<span class="bars__bar" data-tone="accent" style="height:${height((m.inCents || 0) / 100)}%"></span>` : ''}${showOut ? `<span class="bars__bar" data-tone="muted" style="height:${height((m.outCents || 0) / 100)}%"></span>` : ''}</div>`).join('');
+    const series = [
+      showIn && { key: 'inCents', label: STR.dashMoneyIn, tone: 'ok' },
+      showOut && { key: 'outCents', label: STR.dashMoneyOut, tone: 'bad' },
+    ].filter(Boolean);
+    const legend = `<ul class="legend">${series.map(s => `<li class="legend__item"><span class="legend__swatch" data-tone="${s.tone}"></span>${escapeHTML(s.label)}</li>`).join('')}</ul>`;
+    const cols = flow.map(m => {
+      const description = [monthLabel(m.month, true), ...series.map(s => `${s.label} ${centsEUR(m[s.key])}`)];
+      const bars = series.map(s => `<span class="bars__bar" data-tone="${s.tone}" style="height:${height((m[s.key] || 0) / 100)}%"></span>`).join('');
+      return `<div class="bars__pair" tabindex="0" role="img" aria-label="${escapeHTML(description.join('; '))}">${bars}<span class="bars__tip" aria-hidden="true">${description.map(escapeHTML).join('<br>')}</span></div>`;
+    }).join('');
     const labels = flow.map((m, i) => `<span class="bars__label${i === flow.length - 1 ? ' is-current' : ''}">${escapeHTML(monthLabel(m.month))}</span>`).join('');
-    const quiet = flow.every(m => !(m.inCents || m.outCents)) ? `<p class="dash-empty">${escapeHTML(STR.dashCashEmpty)}</p>` : '';
-    body = `${legend}${quiet}<div class="bars" role="img" aria-label="${escapeHTML(flow.map(describe).join('; '))}"><div class="bars__scale"><span>${escapeHTML(max ? fmtEURCompact(max) : '')}</span></div><div class="bars__plot">${cols}</div><div class="bars__labels">${labels}</div></div>`;
+    const ticks = [1, .75, .5, .25, 0].map(t => `<span>${escapeHTML(fmtEURCompact(max * t))}</span>`).join('');
+    body = max
+      ? `${legend}<div class="bars bars--cash"><div class="bars__scale" aria-hidden="true">${ticks}</div><div class="bars__plot">${cols}</div><div class="bars__labels">${labels}</div></div>`
+      : `<p class="dash-empty">${escapeHTML(STR.dashCashEmpty)}</p>`;
   }
   const months = flow.length || 1;
   const avg = key => flow.reduce((sum, m) => sum + (m[key] || 0), 0) / months;
@@ -234,7 +247,7 @@ function dashCashFlowCard(o) {
     !flow.length && o.cash ? [STR.financeGained, wholeCentsEUR(o.cash.collectedThisMonthCents)] : null,
     !flow.length && o.payments ? [STR.financeSpent, wholeCentsEUR(o.payments.paidThisMonthCents)] : null,
   ], true);
-  return dashCard({ order: 3, title: STR.dashCashFlow, meta: STR.dashLast6Months, go: 'financeiro', body });
+  return dashCard({ order: 0, title: STR.dashCashFlow, meta: STR.dashLast6Months, go: 'financeiro', body });
 }
 
 function dashMoneyCard(o) {
@@ -242,7 +255,7 @@ function dashMoneyCard(o) {
   if (o.cash) {
     const c = o.cash;
     const aging = [
-      ['neutral', STR.agingCurrent, c.agingCurrentCents || 0],
+      ['accent', STR.agingCurrent, c.agingCurrentCents || 0],
       ['warn', STR.agingWeek, c.agingWeekCents || 0],
       ['late', STR.agingMonth, c.agingMonthCents || 0],
       ['bad', STR.agingOld, c.agingOldCents || 0],
@@ -271,7 +284,7 @@ function dashMoneyCard(o) {
       p.dueSoonCount ? [STR.dashDueSoon, `${wholeCentsEUR(p.dueSoonCents)} · ${p.dueSoonCount}`] : null,
     ])}`;
   }
-  return dashCard({ order: 4, title: o.cash ? STR.dashReceivables : STR.dashPayables, go: o.cash ? 'invoices' : 'payments', body });
+  return dashCard({ order: 0, title: o.cash ? STR.dashReceivables : STR.dashPayables, go: o.cash ? 'invoices' : 'payments', body });
 }
 
 function dashTodayCard(o) {
@@ -690,7 +703,7 @@ function renderOverview(root) {
   const kpiHtml = kpis.length ? `<section class="dash-kpis" aria-label="${escapeHTML(STR.dashKpisAria)}">${kpis.map(k => {
     const metaCls = k.trend === 'up' ? ' delta delta--up' : k.trend === 'down' ? ' delta delta--down' : k.metaTone === 'bad' ? ' dash-kpi__meta--bad' : '';
     const spark = k.spark && k.spark.some(v => v > 0) ? sparkline(k.spark) : '';
-    return `<button type="button" class="dash-kpi" data-go="${escapeHTML(k.go)}"><span class="dash-kpi__label">${escapeHTML(k.label)}</span><span class="dash-kpi__value${k.valueTone === 'warn' ? ' dash-kpi__value--warn' : ''}">${escapeHTML(String(k.value))}</span><span class="dash-kpi__meta${metaCls}">${escapeHTML(k.meta || '')}</span>${spark}</button>`;
+    return `<button type="button" class="dash-kpi" data-go="${escapeHTML(k.go)}"><span class="dash-kpi__label">${escapeHTML(k.label)}</span><span class="dash-kpi__value${k.valueTone ? ` dash-kpi__value--${k.valueTone}` : ''}">${escapeHTML(String(k.value))}</span><span class="dash-kpi__meta${metaCls}">${escapeHTML(k.meta || '')}</span>${spark}</button>`;
   }).join('')}</section>` : '';
 
   const setupCopy = { wa: STR.waConnect, ig: STR.igConnect, widget: STR.setupWidget, persona: STR.teachBot };
@@ -731,8 +744,8 @@ function renderOverview(root) {
   if (o.calendar && !hidden.has('calendar')) cards.push({ col: 'side', order: 2, html: dashTodayCard(o) });
   if (o.projects && !hidden.has('projects')) cards.push({ col: 'main', order: 2, html: dashProjectsCard(o) });
   if ((o.cash || o.payments) && money) {
-    cards.push({ col: 'main', order: 3, html: dashCashFlowCard(o) });
-    cards.push({ col: 'side', order: 4, html: dashMoneyCard(o) });
+    cards.push({ col: 'main', order: 0, html: dashCashFlowCard(o) });
+    cards.push({ col: 'side', order: 0, html: dashMoneyCard(o) });
   }
   if (o.pipeline && !hidden.has('pipeline')) cards.push({ col: 'main', order: 5, html: dashPipelineCard(o) });
   if (o.inbox && !hidden.has('inbox')) cards.push({ col: 'side', order: 6, html: dashInboxCard(o) });
@@ -771,7 +784,8 @@ function renderOverview(root) {
   const emptyHtml = !kpiHtml && !setupHtml && !gridHtml && !insightsHtml && !tilesHtml
     ? `<div class="panel"><div class="empty"><p class="empty__title">${escapeHTML(STR.overviewEmptyTitle)}</p><p class="empty__desc">${escapeHTML(STR.overviewEmptyDesc)}</p></div></div>`
     : '';
-  root.innerHTML = `<div class="dash">${head}${kpiHtml}${setupHtml}${gridHtml}${insightsHtml}${tilesHtml}${emptyHtml}</div>`;
+  const content = money && (o.cash || o.payments) ? gridHtml + setupHtml : setupHtml + gridHtml;
+  root.innerHTML = `<div class="dash">${head}${kpiHtml}${content}${insightsHtml}${tilesHtml}${emptyHtml}</div>`;
   balanceDashColumns(root);
   document.fonts?.ready.then(() => balanceDashColumns(root));
   $$('[data-go]', root).forEach(b => b.addEventListener('click', () => dashGo(b)));
@@ -780,7 +794,7 @@ function renderOverview(root) {
 }
 
 // Card heights depend on data, so even out the two columns after layout. Needs you, Today and
-// Cash flow keep their column; the narrow single-column layout orders cards by data-order instead.
+// the financial pair keep their column; the narrow single-column layout orders cards by data-order instead.
 function balanceDashColumns(root) {
   const grid = $('.dash-grid', root);
   if (!grid || grid.classList.contains('dash-grid--single') || getComputedStyle(grid).display !== 'grid') return;

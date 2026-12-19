@@ -6,6 +6,20 @@
 (function () {
   const KEY = 'uiTheme';
   const root = document.documentElement;
+  const STYLE_KEY = 'ui:crmStyle';
+  const styles = ['financial', 'clean', 'swiss', 'organic'];
+
+  // Clean Ops is the compact shell with no additional style overrides.
+  function applyStyle(style) {
+    if (style === 'clean') delete root.dataset.crmStyle;
+    else root.dataset.crmStyle = style;
+  }
+
+  function setStyle(style) {
+    if (root.dataset.surface !== 'crm' || !styles.includes(style)) return;
+    applyStyle(style);
+    try { localStorage.setItem(STYLE_KEY, style); } catch (_) {}
+  }
 
   function current() {
     return root.dataset.theme === 'dark' ? 'dark' : 'light';
@@ -46,6 +60,11 @@
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
 
+  if (root.dataset.surface === 'crm') {
+    let saved;
+    try { saved = localStorage.getItem(STYLE_KEY); } catch (_) {}
+    applyStyle(styles.includes(saved) ? saved : 'financial');
+  }
   apply(initialTheme());
 
   function setTheme(theme) {
@@ -132,5 +151,5 @@
   });
 
   window.refreshThemeLabels = function () { apply(current()); };
-  window.UIPrefs = { theme: current, setTheme };
+  window.UIPrefs = { theme: current, setTheme, styles, style: () => root.dataset.crmStyle || 'clean', setStyle };
 })();

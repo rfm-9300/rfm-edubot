@@ -379,6 +379,8 @@ window.__I18N_CATALOGS['pt-PT'] = {
     recent_payment_paid: 'Pagamento {number} efetuado', recent_quote_accepted: 'Orçamento {number} aceite',
     recent_quote_created: 'Orçamento {number} criado', recent_client_created: 'Novo cliente', recent_booking_created: 'Nova marcação',
     settingsAppearance: 'Aspeto',
+    styleFinancial: 'Financial Dashboard', styleClean: 'Clean Ops', styleSwiss: 'Swiss Modernism 2.0', styleOrganic: 'Organic Biophilic',
+    styleMode: 'Modo de cor', styleHint: 'As alterações são aplicadas de imediato e guardadas neste navegador.',
     appearanceThemeTitle: 'Tema', themeLight: 'Claro', themeLightDesc: 'Superfícies claras para trabalhar de dia.',
     themeDark: 'Escuro', themeDarkDesc: 'Menos brilho para ambientes com pouca luz.',
     appearanceActive: 'Ativo', appearanceSaved: 'Aspeto atualizado',

@@ -378,6 +378,8 @@ window.__I18N_CATALOGS['es'] = {
     recent_payment_paid: 'Pago {number} realizado', recent_quote_accepted: 'Presupuesto {number} aceptado',
     recent_quote_created: 'Presupuesto {number} creado', recent_client_created: 'Nuevo cliente', recent_booking_created: 'Nueva reserva',
     settingsAppearance: 'Apariencia',
+    styleFinancial: 'Financial Dashboard', styleClean: 'Clean Ops', styleSwiss: 'Swiss Modernism 2.0', styleOrganic: 'Organic Biophilic',
+    styleMode: 'Modo de color', styleHint: 'Los cambios se aplican de inmediato y se guardan en este navegador.',
     appearanceThemeTitle: 'Tema', themeLight: 'Claro', themeLightDesc: 'Superficies claras para trabajar de día.',
     themeDark: 'Oscuro', themeDarkDesc: 'Menos brillo para espacios con poca luz.',
     appearanceActive: 'Activo', appearanceSaved: 'Apariencia actualizada',

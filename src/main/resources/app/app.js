@@ -654,8 +654,9 @@ async function init(relayed = false) {
     if (tab === state.active) return;
     setActive(tab);
   });
-  document.addEventListener('ui:theme', () => {
-    if (token && state.me && state.active === 'settings' && state.settingsSection === 'appearance') render();
+  document.addEventListener('ui:theme', ({ detail }) => {
+    const mode = $(`input[name="crm-mode"][value="${detail.theme}"]`);
+    if (mode) mode.checked = true;
   });
   // Inbox and notification polls pause while the tab is hidden; catch up at once when it comes back.
   document.addEventListener('visibilitychange', () => {
