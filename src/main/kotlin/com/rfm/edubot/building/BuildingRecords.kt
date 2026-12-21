@@ -42,6 +42,7 @@ class BuildingRecords(mongo: MongoModule, val tenantId: ObjectId) {
     val walkthroughs by lazy { WalkthroughRepository(mongo, tenantId) }
     val handovers by lazy { HandoverRepository(mongo, tenantId) }
     val dossier by lazy { DossierRepository(mongo, tenantId) }
+    val drawings by lazy { DrawingRepository(mongo, tenantId) }
     val purchasePackages by lazy { PurchasePackageRepository(mongo, tenantId) }
     val priceRequests by lazy { PriceRequestRepository(mongo, tenantId) }
     val purchaseOrders by lazy { PurchaseOrderRepository(mongo, tenantId) }

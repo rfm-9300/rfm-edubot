@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-12-19
 ---
 
 # Dashboard frontend: how the dashboards' scripts are split
@@ -36,6 +36,13 @@ shared concern, without changing any code, then moved the helpers they shared in
   can call `openClientDrawer()` directly. `chatbot-board.js` (2026-11-18) is one such module without a
   `*UI`: `window.FlowBoard`, the Chatbot page's canvas (pan, zoom, cards, lines, drags, layout), which knows
   nothing about flows and which `chatbot.js` calls directly ([chatbot-flows.md](chatbot-flows.md)).
+  `drawing-viewer.js` (2026-12-19) is another: `window.DrawingViewer`, the drawings viewer, which `drawings.js` opens with
+  the bytes of a file ([building-drawings.md](building-drawings.md)).
+- **Third-party libraries are vendored and loaded on demand.** A page that needs a large library (three.js, pdf.js, web-ifc,
+  dxf-viewer for the drawings viewer) `import()`s an ES module from `/app/vendor/` when it is first needed, never from a CDN and
+  never as a `<script>` in `index.html`. The files are built and pinned by a folder under `scripts/` (`scripts/drawing-vendor/`)
+  that writes `src/main/resources/vendor/` and its `THIRD-PARTY-NOTICES.txt`; `VendorAssets` serves them gzipped with an ETag.
+  `DashboardScriptsTest` doesn't look there.
 - **`DashboardScriptsTest`** (`./gradlew test`) checks both pages, `admin/common.js` included: it fails
   when an `index.html` misses one of its folder's scripts or `/admin/common.js`, when two scripts in a
   page's scope declare the same top-level name, or when one of them has top-level code other than

@@ -1,12 +1,12 @@
 # Plan — A construction and consultancy suite on the Building category
 
-Status: **Slices A to J implemented** (the plan of activities with its critical path; tasks and meeting
+Status: **Slices A to K implemented** (the plan of activities with its critical path; tasks and meeting
 minutes; quality checks with non-conformities and hidden works; supplier documents with expiry alerts; procurement from
 packages to orders, deliveries and invoices; the supplier answering a price request from their own link, and an hourly
 alert for late orders; a package tied to the plan activity it supplies, with the day to award it by and an alert when that
 day is near or past; the job's cost forecast: spent, committed with suppliers and still to come; snag lists, internal and joint
-with the client, with a page for the client to follow and answer from; handover records signed on the screen, and the final dossier of papers with their files) · Owner: Rodrigo ·
-Last updated: 2026-12-18
+with the client, with a page for the client to follow and answer from; handover records signed on the screen, and the final dossier of papers with their files; a project's drawings with their revisions, shown in 2D and in 3D in the browser) · Owner: Rodrigo ·
+Last updated: 2026-12-19
 
 A company that builds, supervises works, designs and licenses, sells property and inspects buildings
 asked for one system that covers all of it: works and purchasing, the commercial pipeline and quotes,
@@ -53,7 +53,7 @@ platform doesn't have; `External` needs infrastructure outside this stack.
 | **Tasks and meetings**: minutes with participants, points, decisions; a decision becomes a task with an owner and a due date; overdue escalation | **Done** (slice B) | the Tasks and Meetings tabs |
 | The next meeting opening on the last one's open tasks; a PDF of the minutes; minutes drafted from a recording or notes by the assistant; sending the minutes to the attendees | Later | small additions to slice B |
 | Periodic reports (daily, weekly, monthly) drafted from the diary, progress and risks, edited, then published to the client | Next | a draft in PDF and an editable document |
-| **Quality**: checklists from templates, conform / non-conform / not applicable with a photo, a non-conformity with an owner and a deadline, hidden works that need photos before they are covered, records that can only be corrected with a reason | **Done** (slice C) | the Quality tab; a non-conformity is an issue; a place *on a plan* needs the drawings viewer (Later) |
+| **Quality**: checklists from templates, conform / non-conform / not applicable with a photo, a non-conformity with an owner and a deadline, hidden works that need photos before they are covered, records that can only be corrected with a reason | **Done** (slice C) | the Quality tab; a non-conformity is an issue; a place *on a plan* (a pin on a drawing) is not built; the viewer exists (slice K) |
 | Non-conformities with a cause (five whys), an action and a check of effectiveness; complaints; audits and their findings; a PDF of a signed-off check | Later | a quality management system on top of slice C |
 | **Supplier documents** with an expiry (insurance, licence, certificates) and a file, alerts to the admins at 60, 30 and 15 days and when one has ended | **Done** (slice D) | the supplier's Documents tab; `SupplierDocumentWatch` |
 | An award warns about a chosen supplier's *expired* paper and, if the company says so, is refused | **Done** (slice E) | `blockExpiredDocuments` in the company's rules for buying |
@@ -68,7 +68,7 @@ platform doesn't have; `External` needs infrastructure outside this stack.
 | Supplier portal beyond issues and price requests: measurements to submit, documents | Later | |
 | **Cost commitments and forecast**: orders not yet invoiced as committed, remaining cost per item, final cost and final margin | Done at project level (slice H) | a budget per chapter and the remaining cost per item are not built |
 | Subcontractor measurements with retention, limits and advance amortisation | Later | |
-| **Snag lists**: internal walk-through, joint walk-through with the client, the supplier's own items, critical items | **Done** (slice I) | `WalkthroughService`, the Snag lists tab, the client's page; a pin on the drawing, a Word export and a specialty are not built |
+| **Snag lists**: internal walk-through, joint walk-through with the client, the supplier's own items, critical items | **Done** (slice I) | `WalkthroughService`, the Snag lists tab, the client's page; a pin on the drawing (the viewer exists, slice K), a Word export and a specialty are not built |
 | **Handover and final dossier**: handover record with reservations and a signature, critical items blocking the close, the dossier's documents | **Done** (slice J) | `HandoverService`, `DossierService`, the Handover tab; a merged dossier PDF with bookmarks, a page where the client signs on their own device and a qualified signature are not built |
 | A satisfaction survey after the handover, the economic closure of the work, and claims against the warranty a handover states | Later | they start from a signed handover and its warranty end |
 | Architecture and licensing: phases and deliverables by specialty, fees against hours, revisions with approved-for-execution, municipal files with deadlines and alerts | Later | |
@@ -77,7 +77,8 @@ platform doesn't have; `External` needs infrastructure outside this stack.
 | Quotes from a bill of quantities with a cost build-up, a price library with history, versions and scenarios, award freezes the budget into the project | Later | the quote editor exists; the library and build-up don't |
 | Property inspections: a property record, templates by building type, a visit mode that works offline, pathologies with a place on the plan, classification and priority, cost and investment plan, report with sign-off | Later | its own product area |
 | Maintenance inventory and a ten-year plan | Later | |
-| **Reading and measuring drawings**: calibrate and measure on a PDF or image, quantity maps | Later | needs a viewer and measuring tools in the browser |
+| **A project's drawings**: upload a PDF, picture, DXF, DWG or IFC, keep every revision, view it in the browser | **Done** (slice K) | the Drawings tab; 2D for PDF, pictures, DXF and IFC, 3D for DXF and IFC; a DWG is kept to download only |
+| **Measuring on drawings**: calibrate and measure on a PDF or image, quantity maps | Later | the viewer exists (slice K); the measuring tools don't |
 | Reading vector PDF, DXF, DWG and IFC to extract areas, counts and rooms | External | a separate service in another language and its licences |
 | Finance: invoicing and cash receipts, treasury forecast at 30, 60 and 90 days in three scenarios, profitability by project, client, sector and cost centre | Later | part exists as costs and payments |
 | Integration with accounting and payroll software, a documented public API with webhooks and keys | External | depends on the company's software |
@@ -164,7 +165,7 @@ Signing off and correcting are events agents can react to. Decisions and gotchas
 
 Limits worth knowing: 200 templates per company, 2,000 checks per project, 100 points per template or check, 100 corrections
 per check. The company writes its own templates (none are shipped): the thresholds and the points are its own quality
-promise. What a place *on the plan* needs (a pin on a drawing) waits for the drawings viewer; the five-whys and effectiveness
+promise. What a place *on the plan* needs (a pin on a drawing) waits for pins on the drawings (the viewer came with slice K); the five-whys and effectiveness
 check on a non-conformity, complaints and audits wait for the management-system forms.
 
 ## 8. Slice E, as built
@@ -266,7 +267,7 @@ the company is not active. Both kinds export as a PDF and a workbook; a joint li
 signature boxes for the visit. Reopening a fixed or closed issue from the team's side now asks why (an optional note in its
 history). Decisions, rules and gotchas are in [wiki/building-snag-lists.md](../wiki/building-snag-lists.md).
 
-What this slice deliberately leaves: a Word export, a pin on the drawing plan (it needs the drawing viewer), a specialty field and
+What this slice deliberately leaves: a Word export, a pin on the drawing plan (the viewer came with slice K; pins are not built), a specialty field and
 handing each trade its own part of the list, photos inside the PDF, emailing the client's link (copy and WhatsApp exist) and a
 signature captured on the page. The handover record and the final dossier are slice J and read the critical items this slice keeps.
 
@@ -291,3 +292,21 @@ What this slice deliberately leaves: a **merged, indexed PDF** of the whole doss
 a **public page** where the client signs on their own device (the team holds the pad today), a **qualified signature** through a trusted
 provider (an on-screen one is a record of who drew what, when and from where, and the PDF says it is not qualified), the warranty
 **claims** register, the **satisfaction survey** and the **economic closure** of the work.
+
+## 14. Slice K, as built
+
+A project gains a **Drawings** tab, in the Planning group. A drawing has a number, a title, a specialty (architecture, structure,
+building services, site survey, other), notes and its **revisions**: each one a file of up to 100 MB (PDF, PNG, JPEG, DXF, DWG or
+IFC, told apart by its bytes, not its name), a label that follows on from the last one (0→1, A→B, R2→R3) unless typed, and a note
+of what changed. The newest revision is the current one; the older ones stay to view and download. The files live on the PDF
+volume beside the project's other files and go with the drawing or the project.
+
+The browser shows them without a plugin: a PDF page or a picture with zoom and pan; a **DXF in 2D** with its layers, and **in 3D**
+when it has heights (a site survey's contour lines, a 3D model); an **IFC model in 3D**, and **in 2D** as a plan of one storey cut
+at 1.2 m above its floor. A **DWG** is kept and downloaded: reading it needs a licensed library (or a GPL one), and saving it as DXF
+from the CAD program shows it here. The libraries (three.js, dxf-viewer, web-ifc, pdf.js) are vendored, pinned and loaded only
+when a drawing opens. Decisions, rules and gotchas are in [wiki/building-drawings.md](../wiki/building-drawings.md).
+
+What this slice deliberately leaves: **measuring** (calibrating a scale, lengths and areas), **pins** on a drawing (a snag, a
+non-conformity, a photo where it was taken), **comparing** two revisions, sending a drawing to the client's page, reading a DWG,
+and the drawing reader (areas, counts and rooms from the file), which stays External.

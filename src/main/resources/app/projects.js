@@ -211,7 +211,7 @@ function projectAttention(r) {
   return items;
 }
 
-// A project's record has up to seventeen sections, too many for one strip that scrolls sideways. They sit in groups:
+// A project's record has up to eighteen sections, too many for one strip that scrolls sideways. They sit in groups:
 // the first row names the groups, the second the tabs of the open one. A group left with one tab (a module is off,
 // or History) shows as that tab, with no second row. Labels and counts are functions: they read the company's
 // labels and the loaded record when the tabs are drawn, and `projectTrailEntry` asks for a tab's label when a page
@@ -221,6 +221,7 @@ const PROJECT_TABS = {
   activities: { label: () => bt('tab.activities'), n: r => planCount(r) },
   tasks: { label: () => bt('tab.tasks'), n: r => ptkOpenCount(r) },
   meetings: { label: () => bt('tab.meetings'), n: r => mtgCount(r) },
+  drawings: { label: () => dwgT('tab'), n: r => dwgCount(r) },
   diary: { label: () => labels['site-diary'], on: () => hasModule('site-diary'), n: r => r.diary.length },
   photos: { label: () => bt('tab.photos'), n: r => r.photos.length },
   reports: { label: () => bt('tab.reports'), n: r => r.reports.length },
@@ -236,7 +237,7 @@ const PROJECT_TABS = {
   history: { label: () => ACT.historyTitle, n: () => 0 },
 };
 const PROJECT_TAB_GROUPS = [
-  { id: 'plan', label: () => bt('tab.group.plan'), tabs: ['schedule', 'activities', 'tasks', 'meetings'] },
+  { id: 'plan', label: () => bt('tab.group.plan'), tabs: ['schedule', 'activities', 'tasks', 'meetings', 'drawings'] },
   { id: 'site', label: () => bt('tab.group.site'), tabs: ['diary', 'photos', 'reports'] },
   { id: 'quality', label: () => bt('tab.group.quality'), tabs: ['issues', 'quality', 'snags', 'handover'] },
   { id: 'money', label: () => bt('tab.group.money'), tabs: ['purchasing', 'changes', 'measurements', 'costs', 'contract'] },
@@ -468,6 +469,7 @@ function projectPaneHtml(r) {
   if (r.tab === 'activities') return projectActivitiesPane(r);
   if (r.tab === 'tasks') return projectTasksPane(r);
   if (r.tab === 'meetings') return projectMeetingsPane(r);
+  if (r.tab === 'drawings') return projectDrawingsPane(r);
   if (r.tab === 'quality') return projectQualityPane(r);
   if (r.tab === 'snags') return projectSnagsPane(r);
   if (r.tab === 'handover') return projectHandoverPane(r);
@@ -643,6 +645,7 @@ function renderProjectRecord(focusTab = false) {
   if (r.tab === 'activities') wireProjectActivities(body, r);
   if (r.tab === 'tasks') wireProjectTasks(body, r);
   if (r.tab === 'meetings') wireProjectMeetings(body, r);
+  if (r.tab === 'drawings') wireProjectDrawings(body, r);
   if (r.tab === 'quality') wireProjectQuality(body, r);
   if (r.tab === 'snags') wireProjectSnags(body, r);
   if (r.tab === 'handover') wireProjectHandover(body, r);
@@ -696,6 +699,7 @@ async function projectAct(kind) {
   if (kind === 'issue') return openFromProject(() => openIssueForm(null, { projectId: p.id }));
   if (kind === 'task') return openFromProject(() => openProjectTaskForm(p));
   if (kind === 'meeting') return openFromProject(() => openMeetingForm(p));
+  if (kind === 'drawing') return openFromProject(() => openDrawingForm(p));
   if (kind === 'check') return openFromProject(() => openCheckForm(p));
   if (kind === 'walkthrough') return openFromProject(() => openWalkthroughForm(p));
   if (kind === 'handover') return openFromProject(() => openHandoverForm(p));

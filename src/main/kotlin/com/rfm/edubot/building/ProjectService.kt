@@ -137,6 +137,7 @@ class ProjectService(private val records: BuildingRecords, private val store: Ph
         records.walkthroughs.deleteForProject(project.id)
         records.handovers.deleteForProject(project.id)
         records.dossier.deleteForProject(project.id)
+        records.drawings.deleteForProject(project.id)
         records.priceRequests.deleteForProject(project.id)
         records.purchaseOrders.deleteForProject(project.id)
         records.purchasePackages.deleteForProject(project.id)

@@ -217,9 +217,9 @@ internal class DashboardApi(
         return Download(response.status, response.contentType(), response.readRawBytes(), response.headers)
     }
 
-    /** [path] as someone with only a link opens it: no sign-in. */
-    suspend fun publicDownload(path: String): Download {
-        val response = http.request(path)
+    /** [path] as someone with only a link opens it: no sign-in, with any [headers] a browser adds. */
+    suspend fun publicDownload(path: String, headers: Map<String, String> = emptyMap()): Download {
+        val response = http.request(path) { headers.forEach { (name, value) -> header(name, value) } }
         return Download(response.status, response.contentType(), response.readRawBytes(), response.headers)
     }
 
