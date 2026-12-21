@@ -15,6 +15,7 @@ import com.rfm.edubot.dashboard.building.SiteDiaryRoutes
 import com.rfm.edubot.dashboard.building.SiteIssueRoutes
 import com.rfm.edubot.dashboard.building.SupplierDocumentRoutes
 import com.rfm.edubot.dashboard.building.DossierRoutes
+import com.rfm.edubot.dashboard.building.DrawingRoutes
 import com.rfm.edubot.dashboard.building.HandoverRoutes
 import com.rfm.edubot.dashboard.building.WalkthroughRoutes
 import com.rfm.edubot.dashboard.crm.CatalogRoutes
@@ -95,6 +96,7 @@ internal object DashboardFeatures {
         WalkthroughRoutes,
         HandoverRoutes,
         DossierRoutes,
+        DrawingRoutes,
         ProcurementRoutes,
         SupplierDocumentRoutes,
         SiteDiaryRoutes,

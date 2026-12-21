@@ -311,6 +311,8 @@ class MongoModule(config: AppConfig.MongoConfig) {
             // A project's handovers by day, and the papers of its final dossier in the order they were added.
             db.getCollection<Document>("building.handovers").createIndex(Document("tenantId", 1).append("projectId", 1).append("date", -1))
             db.getCollection<Document>("building.dossier_items").createIndex(Document("tenantId", 1).append("projectId", 1).append("createdAt", 1))
+            // A project's drawings, each with its revisions inside it.
+            db.getCollection<Document>("building.drawings").createIndex(Document("tenantId", 1).append("projectId", 1).append("createdAt", 1))
             sitePhotos.createIndex(Document("tenantId", 1).append("checkId", 1), IndexOptions().sparse(true))
             // A project's purchase packages; the requests made to suppliers (one per supplier and package, which keeps two people
             // from asking the same supplier twice); the orders by project, by package and by supplier's invoice number (the duplicate check);

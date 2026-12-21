@@ -8,6 +8,8 @@ import com.rfm.edubot.building.BuildingRecords
 import com.rfm.edubot.building.ChangeOrderService
 import com.rfm.edubot.building.DossierService
 import com.rfm.edubot.building.DossierStore
+import com.rfm.edubot.building.DrawingService
+import com.rfm.edubot.building.DrawingStore
 import com.rfm.edubot.building.HandoverService
 import com.rfm.edubot.building.MeasurementService
 import com.rfm.edubot.building.Outcome
@@ -61,6 +63,7 @@ internal class TenantBuilding(private val mongo: MongoModule, val ctx: Dashboard
     val store = PhotoStore(storagePath)
     private val documentStore = SupplierDocumentStore(storagePath)
     private val dossierStore = DossierStore(storagePath)
+    val drawingStore = DrawingStore(storagePath)
 
     val projects: ProjectService get() = ProjectService(records, store)
     val photos: SitePhotoService get() = SitePhotoService(records, store)
@@ -78,6 +81,7 @@ internal class TenantBuilding(private val mongo: MongoModule, val ctx: Dashboard
     val walkthroughs: WalkthroughService get() = WalkthroughService(records)
     val handovers: HandoverService get() = HandoverService(records)
     val dossier: DossierService get() = DossierService(records, dossierStore)
+    val drawings: DrawingService get() = DrawingService(records, drawingStore)
     val procurement: ProcurementService get() = ProcurementService(records)
     val supplierDocuments: SupplierDocumentService get() = SupplierDocumentService(records, documentStore)
 

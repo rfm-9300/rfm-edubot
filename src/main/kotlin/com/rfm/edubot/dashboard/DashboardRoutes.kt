@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 
 fun Route.dashboardStaticRoutes() {
     get("/app") { call.respondRedirect("/app/") }
+    with(VendorAssets) { vendorRoutes() }
     get("/app/") {
         val html = this::class.java.classLoader.getResource("app/index.html")?.readText()
         call.respondText(html ?: "Dashboard UI missing", ContentType.Text.Html)
